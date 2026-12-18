@@ -2,7 +2,7 @@ services:
   - type: web
     name: hotel-review-backend
     runtime: node
-    rootDir: backend
+    rootDir: backend_backup_before_rendezvous
     buildCommand: npm install
     startCommand: npm start
     envVars:

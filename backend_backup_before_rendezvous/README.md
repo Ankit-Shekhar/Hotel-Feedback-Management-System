@@ -37,7 +37,9 @@
 - Keep `SEED_DEFAULT_ADMIN=false` in production after initial seed.
 
 ## Render deployment notes
-- Root directory: `backend`
+- Root directory: `backend_backup_before_rendezvous`
 - Build command: `npm install`
 - Start command: `npm start`
 - Ensure CORS origin includes your Vercel frontend domain.
+
+Redis is optional. If the configured Redis endpoint is unavailable, the server continues with its local cache. Update `REDIS_URL` or `REDIS_HOST` in Render to the current endpoint from your Redis provider; do not use an endpoint that no longer resolves.

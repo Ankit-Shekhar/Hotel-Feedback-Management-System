@@ -32,12 +32,16 @@ const connectRedis = async () => {
 		}
 
 		redisClient = createClient(redisConfig);
+		let connected = false;
 
 		redisClient.on("error", (error) => {
-			console.log(`Redis connection Failed: ${error}`);
+			if (connected) {
+				console.warn(`Redis connection lost: ${error?.message || error}`);
+			}
 		});
 
 		await redisClient.connect();
+		connected = true;
 		console.log("Redis connected successfully!");
 
 		return redisClient;

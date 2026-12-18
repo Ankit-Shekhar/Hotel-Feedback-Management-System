@@ -9,23 +9,26 @@ dotenv.config({
 });
 
 const seedDefaultAdmin = async () => {
-    const username = "admin";
-    const password = "admin123";
-
-    const admin = await Admin.findOne({ username });
-
-    if (!admin) {
-        await Admin.create({
-            username,
-            password
-        });
-        console.log("Default admin seeded: admin / admin123");
+    if (process.env.SEED_DEFAULT_ADMIN !== "true") {
         return;
     }
 
-    admin.password = password;
-    await admin.save();
-    console.log("Default admin password reset to: admin / admin123");
+    const username = process.env.DEFAULT_ADMIN_USERNAME?.trim();
+    const password = process.env.DEFAULT_ADMIN_PASSWORD;
+
+    if (!username || !password) {
+        throw new Error("DEFAULT_ADMIN_USERNAME and DEFAULT_ADMIN_PASSWORD are required when SEED_DEFAULT_ADMIN=true");
+    }
+
+    const admin = await Admin.findOne({ username });
+
+    if (admin) {
+        console.log(`Default admin "${username}" already exists; skipping seed.`);
+        return;
+    }
+
+    await Admin.create({ username, password });
+    console.log(`Default admin "${username}" seeded.`);
 };
 
 connectDb()

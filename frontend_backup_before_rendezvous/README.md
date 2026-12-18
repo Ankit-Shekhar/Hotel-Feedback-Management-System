@@ -21,6 +21,7 @@ Example:
 
 ## Vercel deployment notes
 - This project includes `vercel.json` with SPA rewrites so deep links work.
+- Set the Vercel project root directory to `frontend_backup_before_rendezvous`, with build command `npm run build` and output directory `dist`.
 - In Vercel project settings, add:
   - `VITE_API_BASE_URL=https://<your-render-domain>/api`
 - Redeploy frontend after backend URL or CORS origin changes.
