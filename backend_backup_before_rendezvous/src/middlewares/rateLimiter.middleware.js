@@ -7,7 +7,7 @@ export const createRateLimiter = (options = {}) => {
     // Default options
     const {
         windowMs = 15 * 60 * 1000, // 15 minutes
-        maxRequests = 100, // Max 100 requests per window
+        maxRequests = 50, // Max 100 requests per window
         message = "Too many requests from this IP, please try again later"
     } = options;
 
