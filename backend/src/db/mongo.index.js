@@ -9,7 +9,7 @@ const connectDb = async () => {
 
         console.log(`Database connected successfully! DB HOST: ${connectionInstance.connection.host}`);
     } catch (error) {
-        console.log(`Database connection Failed: ${error}`);
+        console.log(`Database connection Failed in connection function: ${error}`);
 
         //whatever process is running now this process below is the reference of it through which we can exit that process
         process.exit(1); // Exit the process with failure

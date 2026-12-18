@@ -65,12 +65,12 @@ const submitFeedback = asyncHandler(async (req, res) => {
     const existing = await Feedback.findOne({ hotelId, contact }).sort({ createdAt: -1 });
 
     let feedback;
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const oneDayAgo = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000);
 
     if (existing) {
         // STEP 3: Apply 30-day rule
-        if (existing.createdAt > thirtyDaysAgo) {
-            // CASE A: Feedback exists AND < 30 days old → UPDATE
+        if (existing.createdAt > oneDayAgo) {
+            // CASE A: Feedback exists AND < 1 days old → UPDATE
             existing.ratings = {
                 overall: ratings.overall,
                 food: ratings.food,
@@ -82,7 +82,7 @@ const submitFeedback = asyncHandler(async (req, res) => {
             await existing.save();
             feedback = existing;
         } else {
-            // CASE B: Feedback exists AND ≥ 30 days old → CREATE NEW
+            // CASE B: Feedback exists AND ≥ 1 days old → CREATE NEW
             feedback = await Feedback.create({
                 hotelId,
                 userName: userName.trim(),
