@@ -6,8 +6,8 @@ import { ApiError } from "../utils/ApiErrors.js";
 export const createRateLimiter = (options = {}) => {
     // Default options
     const {
-        windowMs = 1 * 60 * 1000, // 1 minutes
-        maxRequests = 6, // Max 6 requests per window
+        windowMs = 15 * 60 * 1000, // 15 minutes
+        maxRequests = 50, // Max 50 requests per window
         message = "Too many requests from this IP, please try again later"
     } = options;
 
