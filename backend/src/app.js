@@ -3,7 +3,6 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import compression from "compression";
 import helmet from "helmet";
-import { rateLimiter } from "./middlewares/rateLimiter.middleware.js";
 
 
 const app = express();
@@ -35,6 +34,9 @@ app.use(cors({
     credentials: true
 }));
 
+// Razorpay signature verification must use the unparsed webhook payload bytes.
+app.use("/api/payments/webhook", express.raw({ type: "application/json", limit: "1mb" }));
+
 //configuring the limit of Json that can be accepted. This data comes from user filled forms. Form data comes as json
 app.use(express.json({
     limit: "16kb"
@@ -48,14 +50,13 @@ app.use(express.static("public"));
 
 //cookie parser is used to read imp cookies from users browser and update them as well, basically performing CRUD ops over the users cookies
 app.use(cookieParser());
-app.use(rateLimiter);
-
-
-
 //routes import
 import hotelRouter from './routes/hotel.routes.js'
 import feedbackRouter from './routes/feedback.routes.js'
 import adminRouter from './routes/admin.routes.js'
+import managerRouter from './routes/manager.routes.js'
+import staffRouter from './routes/staff.routes.js'
+import paymentRouter from './routes/payment.routes.js'
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 
 //before when we satrted the course we had all the routes and their controllers in a single file only, but now since we have separated routes and controllers into different files, we have to import the routes here in app.js as middlewares.
@@ -65,6 +66,9 @@ import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 app.use("/api/hotels", hotelRouter)
 app.use("/api/feedback", feedbackRouter)
 app.use("/api/admin", adminRouter)
+app.use("/api/managers", managerRouter)
+app.use("/api/staff", staffRouter)
+app.use("/api/payments", paymentRouter)
 app.get("/api/health", (req, res) => {
     return res.status(200).json({ success: true, message: "Server is healthy" });
 });

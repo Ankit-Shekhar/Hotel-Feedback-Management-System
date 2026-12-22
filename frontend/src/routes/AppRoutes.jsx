@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { RouteLoader } from '../components/common'
 import { Footer, Navbar } from '../components/layout'
 import { useAuth } from '../context/useAuth'
-import { AdminLogin, DashboardPage, FeedbackPage, HomePage, HotelsPage, NotFound } from '../pages'
+import { AdminLogin, DashboardPage, FeedbackPage, HomePage, HotelsPage, ManagerPortal, StaffPortal, PaymentPage, HotelDetailPage, NotFound } from '../pages'
 import { pageTransition } from '../utils/motion'
 
 function ProtectedRoute({ children }) {
@@ -24,8 +24,12 @@ function AppRoutes() {
             <Routes location={location}>
               <Route path="/" element={<HomePage />} />
               <Route path="/hotels" element={<HotelsPage />} />
+              <Route path="/hotels/:hotelId" element={<HotelDetailPage />} />
               <Route path="/feedback" element={<FeedbackPage />} />
+              <Route path="/pay/:requestId" element={<PaymentPage />} />
               <Route path="/admin-login" element={<AdminLogin />} />
+              <Route path="/manager" element={<ManagerPortal />} />
+              <Route path="/staff" element={<StaffPortal />} />
               <Route
                 path="/dashboard"
                 element={

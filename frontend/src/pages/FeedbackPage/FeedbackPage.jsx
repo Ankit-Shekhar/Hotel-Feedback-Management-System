@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion as Motion } from 'framer-motion'
 import { useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Card, InputField, LuxuryButton, RatingStars, TextareaField } from '../../components/ui'
 import Container from '../../components/layout/Container'
 import { useToast } from '../../context/useToast'
@@ -9,7 +10,10 @@ import { fadeInUp, hoverLift } from '../../utils/motion'
 
 function FeedbackPage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const preselectedHotelId = searchParams.get('hotelId') || ''
+  const paymentRequestId = searchParams.get('paymentRequestId') || ''
+  const customerNumber = searchParams.get('customerNumber') || ''
   const { showToast } = useToast()
   const [hotels, setHotels] = useState([])
   const [loading, setLoading] = useState(false)
@@ -109,13 +113,15 @@ function FeedbackPage() {
         contact: form.contact,
         ratings: form.ratings,
         suggestion: form.suggestion,
+        ...(paymentRequestId ? { paymentRequestId } : {}),
       })
 
       showToast({
         title: 'Feedback submitted',
-        message: 'Submitted successfully. If you submit again within 30 days, your latest entry is updated.',
+        message: 'Submitted successfully. You can update your latest entry for this hotel for 30 days.',
         variant: 'success',
       })
+      if (paymentRequestId) navigate(`/hotels/${form.hotelId}`, { replace: true })
       setForm((current) => ({
         ...current,
         userName: '',
@@ -148,6 +154,7 @@ function FeedbackPage() {
           <p className="max-w-3xl text-base leading-7 text-ivory/70">
             Submit feedback for a selected hotel with four rating categories and a short suggestion note.
           </p>
+          {paymentRequestId ? <div className="flex flex-wrap items-center gap-3"><p className="text-goldSoft">Payment confirmed · Customer number {customerNumber}</p><LuxuryButton type="button" className="border border-gold/30 bg-transparent text-gold" onClick={() => navigate(`/hotels/${preselectedHotelId}`)}>Skip feedback</LuxuryButton></div> : <p className="text-sm text-ivory/55">Reviews are always optional and free to submit.</p>}
         </Motion.section>
 
         <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">

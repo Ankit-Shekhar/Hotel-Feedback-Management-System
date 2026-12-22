@@ -1,60 +1,50 @@
 import { ApiError } from "../utils/ApiErrors.js";
 
-// rateLimiter: Prevent abuse by limiting requests per IP
-// Limit: 100 requests per 15 minutes per IP address
-// Can be customized by passing options
+// In-process request limiter keyed by Express's trusted client IP.
 export const createRateLimiter = (options = {}) => {
-    // Default options
     const {
         windowMs = 15 * 60 * 1000, // 15 minutes
-        maxRequests = 50, // Max 50 requests per window
-        message = "Too many requests from this IP, please try again later"
+        maxRequests = 100,
+        message = "Too many login requests from this IP. Please try again later."
     } = options;
 
-    // Store: { ip: { count, resetTime } }
-    const requestStore = {};
+    const requestStore = new Map();
+    let lastCleanupAt = 0;
 
     return (req, res, next) => {
         try {
-            // Get client IP (supports proxies)
-            const clientIP =
-                req.headers["x-forwarded-for"]?.split(",")[0] ||
-                req.socket.remoteAddress ||
-                req.connection.remoteAddress;
-
+            const clientIP = req.ip || req.socket.remoteAddress || req.connection.remoteAddress || "unknown";
             const now = Date.now();
 
-            // Initialize or check IP in store
-            if (!requestStore[clientIP]) {
-                requestStore[clientIP] = {
+            // Expired IP records are pruned periodically to keep the in-memory store bounded.
+            if (now - lastCleanupAt >= 60_000) {
+                for (const [ip, record] of requestStore) {
+                    if (now >= record.resetTime) requestStore.delete(ip);
+                }
+                lastCleanupAt = now;
+            }
+
+            let record = requestStore.get(clientIP);
+            if (!record || now >= record.resetTime) {
+                record = {
                     count: 1,
                     resetTime: now + windowMs
                 };
+                requestStore.set(clientIP, record);
             } else {
-                // Reset count if window has passed
-                if (now > requestStore[clientIP].resetTime) {
-                    requestStore[clientIP] = {
-                        count: 1,
-                        resetTime: now + windowMs
-                    };
-                } else {
-                    // Increment count
-                    requestStore[clientIP].count += 1;
-
-                    // Check if limit exceeded
-                    if (requestStore[clientIP].count > maxRequests) {
-                        throw new ApiError(429, message);
-                    }
-                }
+                record.count += 1;
             }
 
-            // Add rate limit info to response headers
-            const remaining = maxRequests - requestStore[clientIP].count;
-            const resetTime = requestStore[clientIP].resetTime;
+            if (record.count > maxRequests) {
+                const retryAfterSeconds = Math.max(1, Math.ceil((record.resetTime - now) / 1000));
+                res.setHeader("Retry-After", retryAfterSeconds);
+                throw new ApiError(429, message);
+            }
 
+            const remaining = maxRequests - record.count;
             res.setHeader("X-RateLimit-Limit", maxRequests);
             res.setHeader("X-RateLimit-Remaining", Math.max(0, remaining));
-            res.setHeader("X-RateLimit-Reset", new Date(resetTime).toISOString());
+            res.setHeader("X-RateLimit-Reset", new Date(record.resetTime).toISOString());
 
             next();
         } catch (error) {
@@ -63,5 +53,8 @@ export const createRateLimiter = (options = {}) => {
     };
 };
 
-// Export default rate limiter with standard settings
-export const rateLimiter = createRateLimiter();
+// Applied only to login endpoints; account registration and ordinary API calls are not limited here.
+export const loginRateLimiter = createRateLimiter({
+    maxRequests: 100,
+    windowMs: 15 * 60 * 1000
+});

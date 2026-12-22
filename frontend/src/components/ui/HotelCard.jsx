@@ -11,6 +11,7 @@ function HotelCard({ hotel }) {
     rating = 0,
     description = 'Premium hospitality experience with curated services and refined comfort.',
     photoUrl = '',
+    distance,
   } = hotel
 
   return (
@@ -33,7 +34,7 @@ function HotelCard({ hotel }) {
           <h3 className="text-xl font-semibold text-ivory">{name}</h3>
           <p className="text-sm text-ivory/60">{location}</p>
         </div>
-        <p className="text-sm leading-6 text-ivory/75">{description}</p>
+        <p className="text-sm leading-6 text-ivory/75">{description}{Number.isFinite(distance) ? ` · ${distance} km away` : ''}</p>
         <RatingStars value={rating} />
       </div>
     </article>

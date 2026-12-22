@@ -1,7 +1,7 @@
 import api from './api'
 
-export const getFeedbackByHotel = async (hotelId) => {
-  const { data } = await api.get(`/feedback/hotel/${hotelId}`)
+export const getFeedbackByHotel = async (hotelId, params = {}) => {
+  const { data } = await api.get(`/feedback/hotel/${hotelId}`, { params })
   return data?.data ?? { feedbacks: [], pagination: null }
 }
 

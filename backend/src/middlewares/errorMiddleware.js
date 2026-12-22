@@ -43,6 +43,13 @@ export const errorMiddleware = (error, req, res, next) => {
         message = "Token has expired";
     }
 
+    if (error?.name === "MulterError") {
+        statusCode = 400;
+        message = ["LIMIT_FILE_COUNT", "LIMIT_UNEXPECTED_FILE"].includes(error.code)
+            ? "Upload no more than 10 photos"
+            : error.message || "Invalid photo upload";
+    }
+
     // Send error response
     return res.status(statusCode).json({
         success: false,

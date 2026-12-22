@@ -1,0 +1,278 @@
+import jwt from "jsonwebtoken";
+import bcrypt from "bcrypt";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { ApiError } from "../utils/ApiErrors.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
+import { Manager } from "../models/manager.model.js";
+import { Hotel } from "../models/hotel.model.js";
+import { Feedback } from "../models/feedback.model.js";
+import { deleteCache } from "../utils/cache.js";
+import { deleteCloudinaryImage, uploadOnCloudinary } from "../utils/cloudinary.js";
+import { hotelAddressExists } from "../utils/hotel.js";
+
+const createManagerToken = (managerId) => {
+	if (!process.env.MANAGER_TOKEN_SECRET) {
+		throw new ApiError(500, "MANAGER_TOKEN_SECRET is not configured");
+	}
+	return jwt.sign({ _id: managerId }, process.env.MANAGER_TOKEN_SECRET, {
+		expiresIn: process.env.MANAGER_TOKEN_EXPIRY || "7d"
+	});
+};
+
+const managerPayload = (manager) => ({
+	_id: manager._id,
+	username: manager.username,
+	hotelId: manager.hotelId || null
+});
+
+const uploadHotelPhotos = async (files) => {
+	if (!Array.isArray(files) || files.length < 1 || files.length > 10) {
+		throw new ApiError(400, "Upload between 1 and 10 hotel photos");
+	}
+	const uploaded = [];
+	for (const file of files) {
+		const result = await uploadOnCloudinary(file.path);
+		if (!result?.secure_url && !result?.url) {
+			await Promise.all(uploaded.map((photo) => deleteCloudinaryImage(photo.publicId)));
+			throw new ApiError(502, "One or more hotel photos could not be uploaded");
+		}
+		uploaded.push({ url: result.secure_url || result.url, publicId: result.public_id });
+	}
+	return uploaded;
+};
+
+export const registerManager = asyncHandler(async (req, res) => {
+	if (!process.env.MANAGER_TOKEN_SECRET) throw new ApiError(500, "MANAGER_TOKEN_SECRET is not configured");
+	const username = typeof req.body?.username === "string" ? req.body.username.trim() : "";
+	const password = req.body?.password;
+
+	if (!username) throw new ApiError(400, "Username is required");
+	if (typeof password !== "string" || password.length < 10) {
+		throw new ApiError(400, "Password must be at least 10 characters");
+	}
+	if (await Manager.exists({ username })) throw new ApiError(409, "Manager username is already in use");
+
+	const manager = await Manager.create({ username, password });
+	const token = createManagerToken(manager._id);
+
+	return res.status(201).cookie("managerToken", token, {
+		httpOnly: true,
+		secure: process.env.NODE_ENV === "production",
+		sameSite: "lax",
+		maxAge: 7 * 24 * 60 * 60 * 1000
+	}).json(new ApiResponse(201, "Manager account created", { manager: managerPayload(manager), token }));
+});
+
+export const loginManager = asyncHandler(async (req, res) => {
+	const username = typeof req.body?.username === "string" ? req.body.username.trim() : "";
+	const password = req.body?.password;
+	if (!username || typeof password !== "string" || !password) {
+		throw new ApiError(400, "Username and password are required");
+	}
+
+	const manager = await Manager.findOne({ username }).select("+password");
+	if (!manager || !(await manager.isPasswordCorrect(password))) {
+		throw new ApiError(401, "Invalid manager credentials");
+	}
+
+	const token = createManagerToken(manager._id);
+	return res.status(200).cookie("managerToken", token, {
+		httpOnly: true,
+		secure: process.env.NODE_ENV === "production",
+		sameSite: "lax",
+		maxAge: 7 * 24 * 60 * 60 * 1000
+	}).json(new ApiResponse(200, "Manager logged in successfully", { manager: managerPayload(manager), token }));
+});
+
+export const getManagerSession = asyncHandler(async (req, res) => {
+	return res.status(200).json(new ApiResponse(200, "Manager session retrieved", { manager: managerPayload(req.manager) }));
+});
+
+export const logoutManager = asyncHandler(async (req, res) => {
+	return res.status(200).clearCookie("managerToken", {
+		httpOnly: true,
+		secure: process.env.NODE_ENV === "production",
+		sameSite: "lax"
+	}).json(new ApiResponse(200, "Manager logged out", null));
+});
+
+const readCoordinates = (body) => {
+	const longitude = Number(body?.longitude);
+	const latitude = Number(body?.latitude);
+	if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180
+		|| !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+		throw new ApiError(400, "Valid longitude and latitude are required");
+	}
+	return [longitude, latitude];
+};
+
+export const registerManagerHotel = asyncHandler(async (req, res) => {
+	const manager = await Manager.findById(req.manager._id);
+	if (!manager) throw new ApiError(401, "Manager account not found");
+	if (manager.hotelId) throw new ApiError(409, "This manager already has a registered hotel");
+
+	const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+	const city = typeof req.body?.city === "string" ? req.body.city.trim() : "";
+	const state = typeof req.body?.state === "string" ? req.body.state.trim() : "";
+	const address = typeof req.body?.address === "string" ? req.body.address.trim() : "";
+	if (!name || !city || !state) throw new ApiError(400, "Hotel name, city, and state are required");
+	if (!address) throw new ApiError(400, "Hotel address is required");
+	if (await hotelAddressExists({ address, city, state })) throw new ApiError(409, "A hotel already exists at this exact address");
+
+	const coordinates = readCoordinates(req.body);
+	const photos = await uploadHotelPhotos(req.files);
+
+	const hotel = await Hotel.create({
+		managerId: manager._id,
+		name,
+		city,
+		state,
+		address,
+		location: { type: "Point", coordinates },
+		photos,
+		photoUrl: photos[0].url,
+		photoPublicId: photos[0].publicId
+	});
+	manager.hotelId = hotel._id;
+	await manager.save();
+	deleteCache("hotels:all");
+
+	return res.status(201).json(new ApiResponse(201, "Hotel registered successfully", hotel));
+});
+
+export const getManagerHotel = asyncHandler(async (req, res) => {
+	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id });
+	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+	return res.status(200).json(new ApiResponse(200, "Managed hotel retrieved", hotel));
+});
+
+export const updateManagerHotel = asyncHandler(async (req, res) => {
+	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id });
+	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+
+	const { name, city, state, address, longitude, latitude } = req.body || {};
+	if (name !== undefined) {
+		const normalizedName = typeof name === "string" ? name.trim() : "";
+		if (!normalizedName) throw new ApiError(400, "Hotel name cannot be empty");
+		hotel.name = normalizedName;
+	}
+	if (city !== undefined) {
+		if (typeof city !== "string" || !city.trim()) throw new ApiError(400, "City cannot be empty");
+		hotel.city = city.trim();
+	}
+	if (state !== undefined) {
+		if (typeof state !== "string" || !state.trim()) throw new ApiError(400, "State cannot be empty");
+		hotel.state = state.trim();
+	}
+	if (address !== undefined) {
+		if (typeof address !== "string") throw new ApiError(400, "Address must be a string");
+		if (!address.trim()) throw new ApiError(400, "Address cannot be empty");
+		hotel.address = address.trim();
+	}
+	if (longitude !== undefined || latitude !== undefined) {
+		hotel.location = { type: "Point", coordinates: readCoordinates(req.body) };
+	}
+	if (await hotelAddressExists({ address: hotel.address, city: hotel.city, state: hotel.state, excludeId: hotel._id })) {
+		throw new ApiError(409, "A hotel already exists at this exact address");
+	}
+
+	await hotel.save();
+	deleteCache("hotels:all");
+	deleteCache(`hotel:${hotel._id}`);
+	return res.status(200).json(new ApiResponse(200, "Hotel updated successfully", hotel));
+});
+
+export const replaceManagerHotelPhotos = asyncHandler(async (req, res) => {
+	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id });
+	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+	const photos = await uploadHotelPhotos(req.files);
+	const previousPhotos = hotel.photos?.length
+		? hotel.photos.map((photo) => photo.publicId)
+		: [hotel.photoPublicId];
+	hotel.photos = photos;
+	hotel.photoUrl = photos[0].url;
+	hotel.photoPublicId = photos[0].publicId;
+	await hotel.save();
+	await Promise.all([...new Set(previousPhotos.filter(Boolean))].map((publicId) => deleteCloudinaryImage(publicId)));
+	deleteCache("hotels:all");
+	deleteCache(`hotel:${hotel._id}`);
+	return res.status(200).json(new ApiResponse(200, "Hotel photo gallery replaced", hotel));
+});
+
+export const getManagerDashboard = asyncHandler(async (req, res) => {
+	const radiusKm = Number(req.query.radiusKm ?? 10);
+	const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+	const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 20));
+	if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 1000) {
+		throw new ApiError(400, "Radius must be greater than 0 and no more than 1000 km");
+	}
+	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+
+	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id }).select("+staffPasswordHash");
+	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+	if (!hotel.location?.coordinates?.length) throw new ApiError(409, "Set your hotel location before viewing area comparisons");
+
+	const [reviews, totalReviews, nearbyHotels] = await Promise.all([
+		Feedback.find({ hotelId: hotel._id })
+			.sort({ createdAt: -1 })
+			.skip((page - 1) * limit)
+			.limit(limit)
+			.select("userName ratings suggestion createdAt"),
+		Feedback.countDocuments({ hotelId: hotel._id }),
+		Hotel.aggregate([
+			{
+				$geoNear: {
+					near: { type: "Point", coordinates: hotel.location.coordinates },
+					key: "location",
+					distanceField: "distanceMeters",
+					maxDistance: radiusKm * 1000,
+					spherical: true,
+					query: { _id: { $ne: hotel._id }, totalReviews: { $gt: 0 } }
+				}
+			},
+			{ $sort: { "ratingsSummary.overall": -1, distanceMeters: 1 } },
+			{
+				$project: {
+					name: 1, city: 1, ratingsSummary: 1, totalReviews: 1,
+					distanceKm: { $round: [{ $divide: ["$distanceMeters", 1000] }, 2] }
+				}
+			}
+		])
+	]);
+
+	const areaAverageRating = nearbyHotels.length
+		? Number((nearbyHotels.reduce((sum, item) => sum + (item.ratingsSummary?.overall || 0), 0) / nearbyHotels.length).toFixed(2))
+		: 0;
+
+	return res.status(200).json(new ApiResponse(200, "Manager dashboard retrieved", {
+		hotel: {
+			_id: hotel._id,
+			name: hotel.name,
+			city: hotel.city,
+			state: hotel.state,
+			ratingsSummary: hotel.ratingsSummary,
+			totalReviews: hotel.totalReviews,
+			staffAccessConfigured: Boolean(hotel.staffPasswordHash)
+		},
+		comparison: { radiusKm, nearbyHotelCount: nearbyHotels.length, areaAverageRating, nearbyHotels },
+		reviews,
+		pagination: { currentPage: page, totalPages: Math.ceil(totalReviews / limit), totalRecords: totalReviews, limit }
+	}));
+});
+
+export const setHotelStaffPassword = asyncHandler(async (req, res) => {
+	const password = req.body?.password;
+	if (typeof password !== "string" || password.length < 10) {
+		throw new ApiError(400, "Staff password must be at least 10 characters");
+	}
+	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+
+	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id });
+	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+	hotel.staffPasswordHash = await bcrypt.hash(password, 12);
+	await hotel.save();
+	return res.status(200).json(new ApiResponse(200, "Shared staff password updated", { hotelId: hotel._id }));
+});

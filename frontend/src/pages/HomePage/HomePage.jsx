@@ -251,7 +251,7 @@ function HomePage() {
                       {filteredHotels.map((hotel) => (
                         <Link
                           key={hotel._id || hotel.id || hotel.name}
-                          to={`/feedback?hotelId=${hotel._id || hotel.id}`}
+                          to={`/hotels/${hotel._id || hotel.id}`}
                           className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-ivory/85 transition hover:border-gold/35 hover:text-goldSoft"
                         >
                           <span>{hotel.name}</span>
@@ -449,7 +449,7 @@ function HomePage() {
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {topRatedHotels.map((hotel) => (
                 <Motion.div key={hotel._id || hotel.id || hotel.name} {...hoverLift}>
-                  <Link to={`/feedback?hotelId=${hotel._id || hotel.id}`} className="block">
+                  <Link to={`/hotels/${hotel._id || hotel.id}`} className="block">
                     <HotelCard
                       hotel={{
                         name: hotel.name,

@@ -12,4 +12,14 @@ export const getDashboardStats = async () => {
 
 export const getDashboardSummary = getDashboardStats
 
+export const getHotelAnalytics = async (hotelId, params = {}) => {
+  const { data } = await api.get(`/admin/analytics/${hotelId}`, { params })
+  return data?.data ?? null
+}
+
+export const deleteHotel = async (hotelId) => {
+  const { data } = await api.delete(`/admin/hotels/${hotelId}`)
+  return data?.data ?? null
+}
+
 

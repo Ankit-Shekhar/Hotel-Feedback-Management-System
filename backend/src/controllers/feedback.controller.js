@@ -1,9 +1,10 @@
-import { asyncHandler } from "../utils/asyncHandler.js";
+﻿import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiErrors.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Feedback } from "../models/feedback.model.js";
 import { Hotel } from "../models/hotel.model.js";
 import { deleteCache } from "../utils/cache.js";
+import { PaymentRequest } from "../models/paymentRequest.model.js";
 
 // Calculate average rating from array of feedbacks
 const calculateAverageRating = (feedbacks, fieldName) => {
@@ -12,9 +13,11 @@ const calculateAverageRating = (feedbacks, fieldName) => {
     return parseFloat((sum / feedbacks.length).toFixed(2));
 };
 
-// Submit feedback with 30-day rule
+const FEEDBACK_UPDATE_WINDOW_DAYS = 30;
+
+// Update a guest's latest feedback for 30 days; afterward create a new review.
 const submitFeedback = asyncHandler(async (req, res) => {
-    const { hotelId, userName, contact, ratings, suggestion } = req.body;
+    const { hotelId, userName, contact, ratings, suggestion, paymentRequestId } = req.body;
 
     // Validation: Check all required fields
     if (!hotelId || !hotelId.trim()) {
@@ -61,16 +64,24 @@ const submitFeedback = asyncHandler(async (req, res) => {
         throw new ApiError(404, "Hotel not found");
     }
 
+    let paidRequest = null;
+    if (paymentRequestId) {
+        paidRequest = await PaymentRequest.findOne({ _id: paymentRequestId, hotelId, status: { $in: ["PAID", "REFUNDED"] }, customerNumber: { $type: "number" } });
+        if (!paidRequest) throw new ApiError(409, "A confirmed customer number is required to submit this paid-visit feedback");
+        if (paidRequest.feedbackId) throw new ApiError(409, "Feedback has already been submitted for this payment");
+    }
+
     // STEP 2: Find latest feedback by hotelId and contact
-    const existing = await Feedback.findOne({ hotelId, contact }).sort({ createdAt: -1 });
+    const normalizedContact = contact.trim();
+    const normalizedName = userName.trim();
+    const existing = paidRequest ? null : await Feedback.findOne({ hotelId, contact: normalizedContact }).sort({ createdAt: -1 });
 
     let feedback;
-    const oneDayAgo = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000);
+    const updateWindowStart = new Date(Date.now() - FEEDBACK_UPDATE_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
     if (existing) {
         // STEP 3: Apply 30-day rule
-        if (existing.createdAt > oneDayAgo) {
-            // CASE A: Feedback exists AND < 1 days old → UPDATE
+        if (existing.createdAt > updateWindowStart) {
             existing.ratings = {
                 overall: ratings.overall,
                 food: ratings.food,
@@ -78,37 +89,39 @@ const submitFeedback = asyncHandler(async (req, res) => {
                 ambience: ratings.ambience
             };
             existing.suggestion = suggestion;
+            existing.userName = normalizedName;
             existing.updatedAt = new Date();
             await existing.save();
             feedback = existing;
         } else {
-            // CASE B: Feedback exists AND ≥ 1 days old → CREATE NEW
             feedback = await Feedback.create({
                 hotelId,
-                userName: userName.trim(),
-                contact: contact.trim(),
+                userName: normalizedName,
+                contact: normalizedContact,
                 ratings: {
                     overall: ratings.overall,
                     food: ratings.food,
                     service: ratings.service,
                     ambience: ratings.ambience
                 },
-                suggestion: suggestion.trim()
+                suggestion: suggestion.trim(),
+                ...(paidRequest ? { paymentRequestId: paidRequest._id, customerNumber: paidRequest.customerNumber } : {})
             });
         }
     } else {
-        // CASE C: No feedback exists → CREATE NEW
+        // CASE C: No feedback exists â†’ CREATE NEW
         feedback = await Feedback.create({
             hotelId,
-            userName: userName.trim(),
-            contact: contact.trim(),
+            userName: normalizedName,
+            contact: normalizedContact,
             ratings: {
                 overall: ratings.overall,
                 food: ratings.food,
                 service: ratings.service,
                 ambience: ratings.ambience
             },
-            suggestion: suggestion.trim()
+            suggestion: suggestion.trim(),
+            ...(paidRequest ? { paymentRequestId: paidRequest._id, customerNumber: paidRequest.customerNumber } : {})
         });
     }
 
@@ -126,6 +139,11 @@ const submitFeedback = asyncHandler(async (req, res) => {
     hotel.ratingsSummary = averages;
     hotel.totalReviews = feedbacks.length;
     await hotel.save();
+
+    if (paidRequest) {
+        paidRequest.feedbackId = feedback._id;
+        await paidRequest.save();
+    }
 
     // STEP 6: REDIS CACHE INVALIDATION
     deleteCache(`hotel:${hotelId}`);

@@ -3,8 +3,7 @@
 import { v2 as cloudinary } from "cloudinary"
 import fs from "fs"
 
-// this config gives permission to user to upload their files by checking their name , key and secret
-cloudinary.config({
+const configureCloudinary = () => cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
     api_key: process.env.CLOUDINARY_API_KEY,
     api_secret: process.env.CLOUDINARY_API_SECRET
@@ -14,6 +13,7 @@ cloudinary.config({
 const uploadOnCloudinary = async (localFilePath) => {
     try {
         if (!localFilePath) return null
+        configureCloudinary()
 
         //upload the file on cloudinary
         const response = await cloudinary.uploader.upload(localFilePath, {
@@ -43,6 +43,7 @@ const uploadOnCloudinary = async (localFilePath) => {
 const deleteFromCloudinary = async (oldfileLocalPath_url) => {
     try {
         if (!oldfileLocalPath_url) return null;
+        configureCloudinary()
 
         // Extract the public ID from the URL
         // Example: https://res.cloudinary.com/<cloud_name>/image/upload/v1234567890/folder/filename.jpg
@@ -66,4 +67,15 @@ const deleteFromCloudinary = async (oldfileLocalPath_url) => {
     }
 }
 
-export { uploadOnCloudinary, deleteFromCloudinary }
+const deleteCloudinaryImage = async (publicId) => {
+    if (!publicId) return null;
+    try {
+        configureCloudinary()
+        return await cloudinary.uploader.destroy(publicId, { resource_type: "image", invalidate: true });
+    } catch (error) {
+        console.error("Error deleting Cloudinary image:", error);
+        return null;
+    }
+}
+
+export { uploadOnCloudinary, deleteFromCloudinary, deleteCloudinaryImage }

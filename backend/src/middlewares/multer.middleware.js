@@ -2,6 +2,7 @@
 
 import multer from "multer"
 import path from "path"
+import { ApiError } from "../utils/ApiErrors.js";
 
 // storing in diskStorage not in memoryStorage.
 const storage = multer.diskStorage({
@@ -24,6 +25,14 @@ const storage = multer.diskStorage({
 
 export const upload = multer({
     storage,
+    limits: { files: 10 },
+    fileFilter: (req, file, cb) => {
+        if (!file.mimetype?.startsWith("image/")) {
+            cb(new ApiError(400, "Only image files are allowed"));
+            return;
+        }
+        cb(null, true);
+    }
 })
 
 // after running this middleware we fetch access to "req.files" and "req.file"

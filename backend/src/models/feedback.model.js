@@ -18,6 +18,8 @@ const feedbackSchema = new Schema(
 			required: true,
 			index: true
 		},
+		paymentRequestId: { type: Schema.Types.ObjectId, ref: "PaymentRequest" },
+		customerNumber: { type: Number, default: null },
 		ratings: {
 			overall: {
 				type: Number,
@@ -53,6 +55,11 @@ const feedbackSchema = new Schema(
 	{
 		timestamps: true,
 	}
+);
+
+feedbackSchema.index(
+	{ paymentRequestId: 1 },
+	{ unique: true, partialFilterExpression: { paymentRequestId: { $type: "objectId" } } }
 );
 
 export const Feedback = mongoose.model("Feedback", feedbackSchema);

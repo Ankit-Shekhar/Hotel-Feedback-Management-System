@@ -6,6 +6,13 @@ import { Hotel } from "../models/hotel.model.js";
 import { Feedback } from "../models/feedback.model.js";
 import { getCache, setCache, deleteCache } from "../utils/cache.js";
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
+import { Manager } from "../models/manager.model.js";
+import { PaymentRequest } from "../models/paymentRequest.model.js";
+import { PaymentAttempt } from "../models/paymentAttempt.model.js";
+import { HotelDailyCounter } from "../models/hotelDailyCounter.model.js";
+import { RazorpayWebhookEvent } from "../models/razorpayWebhookEvent.model.js";
+import { deleteCloudinaryImage } from "../utils/cloudinary.js";
 
 // Generate JWT token for admin
 // we dont use "asyncHandler" here because this function is not a controller function, its just a utility function to generate tokens
@@ -189,9 +196,13 @@ const getHotelAnalytics = asyncHandler(async (req, res) => {
     }
 
     // Fetch recent feedbacks for the hotel (latest 10)
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, Math.min(5, Number.parseInt(req.query.limit, 10) || 5));
+    const totalReviews = await Feedback.countDocuments({ hotelId });
     const recentFeedbacks = await Feedback.find({ hotelId })
         .sort({ createdAt: -1 })
-        .limit(10)
+        .skip((page - 1) * limit)
+        .limit(limit)
         .select("userName contact ratings suggestion createdAt");
 
     // Construct analytics response
@@ -204,7 +215,8 @@ const getHotelAnalytics = asyncHandler(async (req, res) => {
             ratingsSummary: hotel.ratingsSummary,
             totalReviews: hotel.totalReviews
         },
-        recentFeedbacks: recentFeedbacks
+        recentFeedbacks,
+        pagination: { currentPage: page, totalPages: Math.ceil(totalReviews / limit), totalRecords: totalReviews, limit }
     };
 
     return res.status(200).json(
@@ -212,4 +224,33 @@ const getHotelAnalytics = asyncHandler(async (req, res) => {
     );
 });
 
-export { loginAdmin, getDashboardStats, getHotelAnalytics };
+const deleteHotel = asyncHandler(async (req, res) => {
+    const session = await mongoose.startSession();
+    let hotel;
+    let paymentRequestIds = [];
+    try {
+        await session.withTransaction(async () => {
+            hotel = await Hotel.findById(req.params.hotelId).session(session);
+            if (!hotel) throw new ApiError(404, "Hotel not found");
+            paymentRequestIds = await PaymentRequest.find({ hotelId: hotel._id }).distinct("_id").session(session);
+            await Feedback.deleteMany({ hotelId: hotel._id }, { session });
+            await PaymentAttempt.deleteMany({ paymentRequestId: { $in: paymentRequestIds } }, { session });
+            await RazorpayWebhookEvent.deleteMany({ paymentRequestId: { $in: paymentRequestIds } }, { session });
+            await PaymentRequest.deleteMany({ hotelId: hotel._id }, { session });
+            await HotelDailyCounter.deleteMany({ hotelId: hotel._id }, { session });
+            await Manager.updateMany({ hotelId: hotel._id }, { $set: { hotelId: null } }, { session });
+            await Hotel.deleteOne({ _id: hotel._id }, { session });
+        });
+    } finally {
+        await session.endSession();
+    }
+
+    const storedPhotos = hotel.photos?.map((photo) => photo.publicId) || [];
+    await Promise.all([...new Set([...storedPhotos, hotel.photoPublicId].filter(Boolean))].map((publicId) => deleteCloudinaryImage(publicId)));
+    deleteCache("hotels:all");
+    deleteCache("dashboard:stats");
+    deleteCache(`hotel:${hotel._id}`);
+    return res.status(200).json(new ApiResponse(200, "Hotel and its reviews were permanently deleted", { hotelId: hotel._id }));
+});
+
+export { loginAdmin, getDashboardStats, getHotelAnalytics, deleteHotel };
