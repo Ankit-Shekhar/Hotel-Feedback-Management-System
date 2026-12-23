@@ -12,6 +12,8 @@ function DashboardPage() {
   const { showToast } = useToast()
   const [stats, setStats] = useState(null)
   const [recentFeedbacks, setRecentFeedbacks] = useState([])
+  const [recentFeedbackPagination, setRecentFeedbackPagination] = useState(null)
+  const [recentFeedbackLoading, setRecentFeedbackLoading] = useState(false)
   const [hotels, setHotels] = useState([])
   const [loading, setLoading] = useState(true)
   const [addingHotel, setAddingHotel] = useState(false)
@@ -46,13 +48,14 @@ function DashboardPage() {
 
         const [statsResult, recentResult, hotelsResult] = await Promise.all([
           getDashboardStats(),
-          getRecentFeedbacks(10),
+          getRecentFeedbacks({ page: 1, limit: 5 }),
           getHotels(),
         ])
 
         if (active) {
           setStats(statsResult)
-          setRecentFeedbacks(recentResult)
+          setRecentFeedbacks(recentResult.feedbacks || [])
+          setRecentFeedbackPagination(recentResult.pagination || null)
           setHotels(hotelsResult)
         }
       } catch (err) {
@@ -255,6 +258,21 @@ function DashboardPage() {
     finally { setReviewsLoading(false) }
   }
 
+  const handleLoadMoreRecentFeedbacks = async () => {
+    if (!recentFeedbackPagination || recentFeedbackLoading || recentFeedbackPagination.currentPage >= recentFeedbackPagination.totalPages) return
+    const nextPage = recentFeedbackPagination.currentPage + 1
+    setRecentFeedbackLoading(true)
+    try {
+      const result = await getRecentFeedbacks({ page: nextPage, limit: 5 })
+      setRecentFeedbacks((current) => [...current, ...(result.feedbacks || [])])
+      setRecentFeedbackPagination(result.pagination || null)
+    } catch (err) {
+      showToast({ title: 'Reviews unavailable', message: err?.response?.data?.message || 'Unable to load more recent feedback.', variant: 'error' })
+    } finally {
+      setRecentFeedbackLoading(false)
+    }
+  }
+
   const handleDeleteHotel = async (hotel) => {
     if (!window.confirm(`Permanently delete ${hotel.name} at ${hotel.address || `${hotel.city}, ${hotel.state}`} and all its reviews and payment records?`)) return
     setHotelDeletingId(hotel._id)
@@ -434,7 +452,7 @@ function DashboardPage() {
           <Motion.section {...fadeInUp} className="mb-8 space-y-4 rounded-[2rem] border border-white/10 bg-secondary/90 p-6">
             <div><h2 className="text-2xl font-semibold">Hotel management</h2><p className="mt-1 text-sm text-ivory/60">Open a hotel to review its feedback. Deleting a hotel permanently removes its reviews and payment records.</p></div>
             <div className="space-y-2">{hotels.map((hotel) => <div key={hotel._id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-primary/40 p-3"><button type="button" className="min-w-0 flex-1 text-left" onClick={() => handleViewHotel(hotel._id)}><span className="block font-semibold">{hotel.name}</span><span className="block text-xs text-ivory/55">{hotel.address || `${hotel.city}, ${hotel.state}`} · {hotel.totalReviews || 0} reviews{selectedHotelId === hotel._id ? ' · selected' : ''}</span></button><LuxuryButton type="button" disabled={hotelDeletingId === hotel._id} className="border border-red-300/40 bg-red-950/40 text-red-100" onClick={() => handleDeleteHotel(hotel)}>{hotelDeletingId === hotel._id ? 'Deleting…' : 'Delete hotel'}</LuxuryButton></div>)}</div>
-            {selectedHotelId ? <div className="space-y-3 border-t border-white/10 pt-4"><h3 className="text-lg font-semibold">{selectedHotelAnalytics?.hotel?.name || 'Hotel'} reviews</h3>{reviewsLoading && !selectedHotelAnalytics ? <p className="text-sm text-ivory/60">Loading reviews…</p> : null}{selectedHotelAnalytics?.recentFeedbacks?.length ? selectedHotelAnalytics.recentFeedbacks.map((review) => <article key={review._id} className="rounded-xl border border-white/10 bg-primary/50 p-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{review.userName} · {review.ratings?.overall}/5</p><time className="text-xs text-ivory/45">{new Date(review.createdAt).toLocaleDateString()}</time></div><p className="mt-2 text-sm leading-6 text-ivory/70">{review.suggestion}</p></article>) : selectedHotelAnalytics ? <p className="text-sm text-ivory/55">No reviews for this hotel yet.</p> : null}{loadMoreAvailable ? <LuxuryButton type="button" disabled={reviewsLoading} onClick={handleLoadMoreHotelReviews}>{reviewsLoading ? 'Loading…' : 'Load 5 more reviews'}</LuxuryButton> : null}</div> : null}
+            {selectedHotelId ? <div className="space-y-3 border-t border-white/10 pt-4"><h3 className="text-lg font-semibold">{selectedHotelAnalytics?.hotel?.name || 'Hotel'} reviews</h3>{reviewsLoading && !selectedHotelAnalytics ? <p className="text-sm text-ivory/60">Loading reviews…</p> : null}{selectedHotelAnalytics?.recentFeedbacks?.length ? selectedHotelAnalytics.recentFeedbacks.map((review) => <article key={review._id} className="rounded-xl border border-white/10 bg-primary/50 p-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{review.userName} · {review.ratings?.overall}/5</p><time className="text-xs text-ivory/45">{new Date(review.createdAt).toLocaleDateString()}</time></div><p className="mt-2 text-sm leading-6 text-ivory/70">{review.suggestion}</p></article>) : selectedHotelAnalytics ? <p className="text-sm text-ivory/55">No reviews for this hotel yet.</p> : null}{loadMoreAvailable ? <LuxuryButton type="button" disabled={reviewsLoading} onClick={handleLoadMoreHotelReviews}>{reviewsLoading ? 'Loading…' : 'Click to see more'}</LuxuryButton> : null}</div> : null}
           </Motion.section>
 
           <Motion.section {...fadeInUp} className="mb-8 space-y-3">
@@ -535,6 +553,7 @@ function DashboardPage() {
                     ))
                   )}
                 </div>
+                {recentFeedbackPagination && recentFeedbackPagination.currentPage < recentFeedbackPagination.totalPages ? <LuxuryButton type="button" disabled={recentFeedbackLoading} onClick={handleLoadMoreRecentFeedbacks}>{recentFeedbackLoading ? 'Loading reviews...' : 'Click to see more'}</LuxuryButton> : null}
               </section>
             </div>
           )}

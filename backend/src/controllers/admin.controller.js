@@ -254,7 +254,7 @@ const deleteHotel = asyncHandler(async (req, res) => {
     await Promise.all([...new Set([...storedPhotos, hotel.photoPublicId].filter(Boolean))].map((publicId) => deleteCloudinaryImage(publicId)));
     await deleteCache("hotels:all");
     await deleteCache("dashboard:stats");
-    await deleteCache(`hotel:${hotel._id}`);
+    await deleteCache(`hotel:detail:v2:${hotel._id}`);
     await deleteCachePattern(`admin:analytics:${hotel._id}:*`);
     await deleteCachePattern(`feedback:hotel:${hotel._id}:*`);
     await deleteCachePattern(`manager:dashboard:${hotel._id}:*`);

@@ -146,7 +146,7 @@ const submitFeedback = asyncHandler(async (req, res) => {
     }
 
     // STEP 6: REDIS CACHE INVALIDATION
-    await deleteCache(`hotel:${hotelId}`);
+    await deleteCache(`hotel:detail:v2:${hotelId}`);
     await deleteCache("hotels:all");
     await deleteCache("dashboard:stats");
     await deleteCachePattern("hotels:nearby:*");
@@ -163,7 +163,7 @@ const submitFeedback = asyncHandler(async (req, res) => {
 // Get feedback for a specific hotel with pagination and sorting
 const getFeedbackByHotel = asyncHandler(async (req, res) => {
     const { hotelId } = req.params;
-    const { page = 1, limit = 10 } = req.query;
+    const { page = 1, limit = 5 } = req.query;
 
     if (!hotelId || !hotelId.trim()) {
         throw new ApiError(400, "Hotel ID is required");
@@ -173,7 +173,7 @@ const getFeedbackByHotel = asyncHandler(async (req, res) => {
     const parsedPage = Number.parseInt(page, 10);
     const parsedLimit = Number.parseInt(limit, 10);
     const pageNum = Number.isNaN(parsedPage) ? 1 : Math.max(1, parsedPage);
-    const limitNum = Number.isNaN(parsedLimit) ? 10 : Math.max(1, Math.min(100, parsedLimit));
+    const limitNum = Number.isNaN(parsedLimit) ? 5 : Math.max(1, Math.min(5, parsedLimit));
     const cacheKey = `feedback:hotel:${hotelId}:${pageNum}:${limitNum}`;
     const cached = await getCache(cacheKey);
     if (cached !== null) {
@@ -219,30 +219,37 @@ const getFeedbackByHotel = asyncHandler(async (req, res) => {
 
 // Get recent feedbacks globally (top 10-20)
 const getRecentFeedbacks = asyncHandler(async (req, res) => {
-    const { limit = 15 } = req.query;
-
-    // Convert to number and limit between 10-20
-    const parsedLimit = Number.parseInt(limit, 10);
-    const limitNum = Number.isNaN(parsedLimit) ? 15 : Math.max(10, Math.min(20, parsedLimit));
-    const cacheKey = `feedback:recent:${limitNum}`;
+    const pageNum = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.max(1, Math.min(5, Number.parseInt(req.query.limit, 10) || 5));
+    const cacheKey = `feedback:recent:${pageNum}:${limitNum}`;
     const cached = await getCache(cacheKey);
     if (cached !== null) {
         return res.status(200).json(new ApiResponse(200, "Recent feedbacks retrieved successfully", cached));
     }
 
-    // Fetch latest feedbacks globally sorted by creation date
+    const total = await Feedback.countDocuments();
     const feedbacks = await Feedback.find()
         .populate('hotelId', 'name city state')
         .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
         .limit(limitNum);
 
     if (!feedbacks) {
         throw new ApiError(500, "Failed to fetch recent feedbacks");
     }
 
-    await setCache(cacheKey, feedbacks, 300);
+    const result = {
+        feedbacks,
+        pagination: {
+            currentPage: pageNum,
+            totalPages: Math.ceil(total / limitNum),
+            totalRecords: total,
+            limit: limitNum
+        }
+    };
+    await setCache(cacheKey, result, 300);
     return res.status(200).json(
-        new ApiResponse(200, "Recent feedbacks retrieved successfully", feedbacks)
+        new ApiResponse(200, "Recent feedbacks retrieved successfully", result)
     );
 });
 

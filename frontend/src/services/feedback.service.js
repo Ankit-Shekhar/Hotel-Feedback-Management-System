@@ -12,9 +12,9 @@ export const submitFeedback = async (payload) => {
 
 export const createFeedback = submitFeedback
 
-export const getRecentFeedbacks = async (limit = 10) => {
-  const { data } = await api.get('/feedback/recent', { params: { limit } })
-  return data?.data ?? []
+export const getRecentFeedbacks = async (params = {}) => {
+  const { data } = await api.get('/feedback/recent', { params })
+  return data?.data ?? { feedbacks: [], pagination: null }
 }
 
 

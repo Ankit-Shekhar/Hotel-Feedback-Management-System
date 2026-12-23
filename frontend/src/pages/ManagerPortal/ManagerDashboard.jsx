@@ -22,8 +22,10 @@ function ManagerDashboard({ onEditHotel }) {
       setLoading(true)
       setError('')
       try {
-        const result = await getManagerDashboard({ radiusKm, page, limit: 10 })
-        if (active) setDashboard(result)
+        const result = await getManagerDashboard({ radiusKm, page, limit: 5 })
+        if (active) setDashboard((current) => page > 1 && current
+          ? { ...result, reviews: [...current.reviews, ...result.reviews] }
+          : result)
       } catch (err) {
         if (active) {
           const message = err?.response?.data?.message || 'Unable to load your hotel dashboard.'
@@ -98,7 +100,7 @@ function ManagerDashboard({ onEditHotel }) {
           <Card className="border-white/10 p-5">
             <h2 className="text-xl font-semibold">Guest reviews</h2>
             {dashboard.reviews.length ? <div className="mt-4 space-y-3">{dashboard.reviews.map((review) => <article key={review._id} className="rounded-xl border border-white/10 bg-primary/40 p-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{review.userName} · {review.ratings?.overall}/5 overall</p><time className="text-xs text-ivory/45">{new Date(review.createdAt).toLocaleDateString()}</time></div><p className="mt-2 text-sm leading-6 text-ivory/70">{review.suggestion}</p></article>)}</div> : <p className="mt-3 text-sm text-ivory/55">No guest reviews yet.</p>}
-            {dashboard.pagination.totalPages > 1 ? <div className="mt-4 flex items-center justify-between"><span className="text-xs text-ivory/50">Page {dashboard.pagination.currentPage} of {dashboard.pagination.totalPages}</span><div className="flex gap-2"><LuxuryButton type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</LuxuryButton><LuxuryButton type="button" disabled={page >= dashboard.pagination.totalPages} onClick={() => setPage((current) => current + 1)}>Next</LuxuryButton></div></div> : null}
+            {dashboard.pagination.currentPage < dashboard.pagination.totalPages ? <LuxuryButton type="button" className="mt-4" disabled={loading} onClick={() => setPage((current) => current + 1)}>{loading ? 'Loading reviews...' : 'Click to see more'}</LuxuryButton> : null}
           </Card>
         </>
       ) : null}

@@ -85,7 +85,7 @@ const getHotelById = asyncHandler(async (req, res) => {
     }
 
     // Check Redis cache for this specific hotel
-    const cacheKey = `hotel:${id}`;
+    const cacheKey = `hotel:detail:v2:${id}`;
     const cachedHotel = await getCache(cacheKey);
     if (cachedHotel !== null) {
         return res.status(200).json(
@@ -219,7 +219,7 @@ const updateHotel = asyncHandler(async (req, res) => {
 
     await hotel.save();
     await deleteCache("hotels:all");
-    await deleteCache(`hotel:${id}`);
+    await deleteCache(`hotel:detail:v2:${id}`);
     await deleteCachePattern("admin:analytics:*");
     await deleteCachePattern("hotels:nearby:*");
 

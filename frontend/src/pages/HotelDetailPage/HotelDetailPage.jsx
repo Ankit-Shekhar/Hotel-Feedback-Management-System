@@ -16,6 +16,9 @@ function HotelDetailPage() {
 
   useEffect(() => {
     let active = true
+    setPage(1)
+    setReviews([])
+    setHasMore(false)
     Promise.all([getHotelById(hotelId), getFeedbackByHotel(hotelId, { page: 1, limit: 5 })])
       .then(([hotelData, reviewData]) => {
         if (!active) return
@@ -60,7 +63,7 @@ function HotelDetailPage() {
       <section className="space-y-4"><h2 className="text-2xl font-semibold">Guest reviews</h2>
         {reviews.length ? reviews.map((review) => <Card key={review._id} className="space-y-2 border border-white/10 bg-secondary p-5"><div className="flex flex-wrap justify-between gap-2"><p className="font-semibold">{review.userName}{review.customerNumber ? ` · Customer #${review.customerNumber}` : ''}</p><RatingStars value={review.ratings?.overall || 0} /></div><p className="text-sm leading-6 text-ivory/75">{review.suggestion}</p></Card>) : <Card>No written reviews yet.</Card>}
         {error ? <p role="alert" className="text-red-200">{error}</p> : null}
-        {hasMore ? <LuxuryButton type="button" disabled={moreLoading} onClick={loadMore}>{moreLoading ? 'Loading…' : 'Load more reviews'}</LuxuryButton> : null}
+        {hasMore ? <LuxuryButton type="button" disabled={moreLoading} onClick={loadMore}>{moreLoading ? 'Loading…' : 'Click to see more'}</LuxuryButton> : null}
       </section>
     </> : null}
   </Container></main>

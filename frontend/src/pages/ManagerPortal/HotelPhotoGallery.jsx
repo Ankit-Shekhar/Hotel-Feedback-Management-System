@@ -1,31 +1,59 @@
-import { useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { LuxuryButton } from '../../components/ui'
 
 function HotelPhotoGallery({ hotel, photos, loading, selectedFiles, onFilesChange, onAddPhotos, onReplacePhoto, onDeletePhoto, onDragReorder }) {
-  const [draggedPhotoId, setDraggedPhotoId] = useState(null)
+  const dragRef = useRef(null)
+  const reorderRef = useRef(onDragReorder)
+  reorderRef.current = onDragReorder
 
-  const dropOn = (targetPhotoId) => {
-    const sourcePhotoId = draggedPhotoId
-    setDraggedPhotoId(null)
-    if (sourcePhotoId && targetPhotoId && sourcePhotoId !== targetPhotoId) onDragReorder(sourcePhotoId, targetPhotoId)
+  useEffect(() => {
+    const onPointerMove = (event) => {
+      const drag = dragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+      const element = document.elementFromPoint(event.clientX, event.clientY)
+      const targetCard = element?.closest('[data-gallery-photo-id]')
+      if (targetCard) drag.targetId = targetCard.dataset.galleryPhotoId
+    }
+    const onPointerUp = (event) => {
+      const drag = dragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+      dragRef.current = null
+      if (drag.targetId && drag.targetId !== drag.sourceId) reorderRef.current(drag.sourceId, drag.targetId)
+    }
+    const onPointerCancel = () => { dragRef.current = null }
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerCancel)
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerCancel)
+    }
+  }, [])
+
+  const beginDrag = (event, photoId) => {
+    if (loading || !photoId) return
+    event.preventDefault()
+    dragRef.current = { pointerId: event.pointerId, sourceId: photoId, targetId: photoId }
+    event.currentTarget.setPointerCapture(event.pointerId)
   }
 
   return <section className="space-y-4 rounded-xl border border-white/10 bg-primary/45 p-4">
     <div>
       <p className="text-sm font-medium">Hotel photo gallery</p>
-      <p className="mt-1 text-xs text-ivory/55">{photos.length}/10 photos. Drag photos to reorder; the first photo is the public listing thumbnail.</p>
+      <p className="mt-1 text-xs text-ivory/55">{photos.length}/10 photos. Hold the drag handle and move a photo; the first photo is the public listing thumbnail.</p>
     </div>
     {photos.length ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{photos.map((photo, index) => <article
       key={photo._id || photo.publicId || photo.url || index}
-      draggable={!loading && Boolean(photo._id)}
-      onDragStart={() => setDraggedPhotoId(photo._id)}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => { event.preventDefault(); dropOn(photo._id) }}
+      data-gallery-photo-id={photo._id || undefined}
       className="overflow-hidden rounded-xl border border-white/10 bg-secondary/70"
     >
-      <img src={photo.url} alt={`${hotel.name} gallery photo ${index + 1}`} className="h-40 w-full object-cover" />
+      <img draggable="false" src={photo.url} alt={`${hotel.name} gallery photo ${index + 1}`} className="h-40 w-full select-none object-cover" />
       <div className="space-y-3 p-3">
-        <p className="text-xs text-goldSoft">{index === 0 ? 'Listing thumbnail · First position' : `Gallery photo ${index + 1} · Drag to reorder`}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-goldSoft">{index === 0 ? 'Listing thumbnail · First position' : `Gallery photo ${index + 1}`}</p>
+          <button type="button" disabled={loading || !photo._id} onPointerDown={(event) => beginDrag(event, photo._id)} onClick={(event) => event.preventDefault()} aria-label={`Drag photo ${index + 1} to reorder`} title="Hold and drag to reorder" className="touch-none cursor-grab rounded-lg border border-white/15 px-3 py-2 text-xs text-ivory/75 active:cursor-grabbing disabled:opacity-40">Hold and drag</button>
+        </div>
         <div className="flex flex-wrap gap-2">
           <label htmlFor={`replace-hotel-photo-${photo._id || index}`} className={`cursor-pointer rounded-full border border-gold/30 px-3 py-2 text-xs font-semibold text-gold ${loading || !photo._id ? 'pointer-events-none opacity-50' : ''}`}>Replace image</label>
           <input id={`replace-hotel-photo-${photo._id || index}`} type="file" accept="image/*" className="hidden" disabled={loading || !photo._id} onChange={(event) => { onReplacePhoto(photo._id, event.target.files?.[0]); event.target.value = '' }} />

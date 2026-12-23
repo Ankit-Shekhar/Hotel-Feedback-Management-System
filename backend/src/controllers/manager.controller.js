@@ -56,7 +56,7 @@ const syncHotelThumbnail = (hotel) => {
 
 const invalidateHotelPhotoCaches = async (hotelId) => {
 	await deleteCache("hotels:all");
-	await deleteCache(`hotel:${hotelId}`);
+	await deleteCache(`hotel:detail:v2:${hotelId}`);
 	await deleteCachePattern("hotels:nearby:*");
 };
 
@@ -205,7 +205,7 @@ export const updateManagerHotel = asyncHandler(async (req, res) => {
 
 	await hotel.save();
 	await deleteCache("hotels:all");
-	await deleteCache(`hotel:${hotel._id}`);
+	await deleteCache(`hotel:detail:v2:${hotel._id}`);
 	await deleteCachePattern("hotels:nearby:*");
 	await deleteCachePattern(`manager:dashboard:${hotel._id}:*`);
 	return res.status(200).json(new ApiResponse(200, "Hotel updated successfully", hotel));
@@ -284,7 +284,7 @@ export const reorderManagerHotelPhotos = asyncHandler(async (req, res) => {
 export const getManagerDashboard = asyncHandler(async (req, res) => {
 	const radiusKm = Number(req.query.radiusKm ?? 10);
 	const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-	const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 20));
+	const limit = Math.max(1, Math.min(5, Number.parseInt(req.query.limit, 10) || 5));
 	if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 1000) {
 		throw new ApiError(400, "Radius must be greater than 0 and no more than 1000 km");
 	}
