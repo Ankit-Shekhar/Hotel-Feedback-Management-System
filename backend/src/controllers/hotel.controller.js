@@ -2,15 +2,15 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiErrors.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Hotel } from "../models/hotel.model.js";
-import { getCache, setCache, deleteCache } from "../utils/cache.js";
+import { getCache, setCache, deleteCache, deleteCachePattern } from "../utils/cache.js";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { hotelAddressExists } from "../utils/hotel.js";
 
 // Fetch all hotels with caching
 const getAllHotels = asyncHandler(async (req, res) => {
     // Check Redis cache first
-    const cachedHotels = getCache("hotels:all");
-    if (cachedHotels) {
+    const cachedHotels = await getCache("hotels:all");
+    if (cachedHotels !== null) {
         return res.status(200).json(
             new ApiResponse(200, "Success", cachedHotels)
         );
@@ -26,7 +26,7 @@ const getAllHotels = asyncHandler(async (req, res) => {
     }
 
     // Store in Redis cache (TTL: 10 minutes)
-    setCache("hotels:all", hotels, 600);
+    await setCache("hotels:all", hotels, 600);
 
     return res.status(200).json(
         new ApiResponse(200, "Success", hotels)
@@ -44,6 +44,12 @@ const getNearbyHotels = asyncHandler(async (req, res) => {
     }
     if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 1000) {
         throw new ApiError(400, "Radius must be greater than 0 and no more than 1000 km");
+    }
+
+    const cacheKey = `hotels:nearby:${longitude}:${latitude}:${radiusKm}`;
+    const cachedHotels = await getCache(cacheKey);
+    if (cachedHotels !== null) {
+        return res.status(200).json(new ApiResponse(200, "Nearby hotels retrieved successfully", cachedHotels));
     }
 
     const hotels = await Hotel.aggregate([
@@ -66,6 +72,7 @@ const getNearbyHotels = asyncHandler(async (req, res) => {
         }
     ]);
 
+    await setCache(cacheKey, hotels, 300);
     return res.status(200).json(new ApiResponse(200, "Nearby hotels retrieved successfully", hotels));
 });
 
@@ -79,8 +86,8 @@ const getHotelById = asyncHandler(async (req, res) => {
 
     // Check Redis cache for this specific hotel
     const cacheKey = `hotel:${id}`;
-    const cachedHotel = getCache(cacheKey);
-    if (cachedHotel) {
+    const cachedHotel = await getCache(cacheKey);
+    if (cachedHotel !== null) {
         return res.status(200).json(
             new ApiResponse(200, "Success", cachedHotel)
         );
@@ -94,7 +101,7 @@ const getHotelById = asyncHandler(async (req, res) => {
     }
 
     // Store in Redis cache (TTL: 10 minutes)
-    setCache(cacheKey, hotel, 600);
+    await setCache(cacheKey, hotel, 600);
 
     return res.status(200).json(
         new ApiResponse(200, "Success", hotel)
@@ -161,7 +168,9 @@ const addHotel = asyncHandler(async (req, res) => {
     }
 
     // Clear the hotels cache after adding new hotel
-    deleteCache("hotels:all");
+    await deleteCache("hotels:all");
+    await deleteCache("dashboard:stats");
+    await deleteCachePattern("hotels:nearby:*");
 
     return res.status(201).json(
         new ApiResponse(201, "Success", hotel)
@@ -209,8 +218,10 @@ const updateHotel = asyncHandler(async (req, res) => {
     }
 
     await hotel.save();
-    deleteCache("hotels:all");
-    deleteCache(`hotel:${id}`);
+    await deleteCache("hotels:all");
+    await deleteCache(`hotel:${id}`);
+    await deleteCachePattern("admin:analytics:*");
+    await deleteCachePattern("hotels:nearby:*");
 
     return res.status(200).json(
         new ApiResponse(200, "Hotel updated successfully", hotel)

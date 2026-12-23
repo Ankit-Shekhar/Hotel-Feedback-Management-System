@@ -3,7 +3,7 @@ import { ApiError } from "../utils/ApiErrors.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Feedback } from "../models/feedback.model.js";
 import { Hotel } from "../models/hotel.model.js";
-import { deleteCache } from "../utils/cache.js";
+import { getCache, setCache, deleteCache, deleteCachePattern } from "../utils/cache.js";
 import { PaymentRequest } from "../models/paymentRequest.model.js";
 
 // Calculate average rating from array of feedbacks
@@ -146,9 +146,14 @@ const submitFeedback = asyncHandler(async (req, res) => {
     }
 
     // STEP 6: REDIS CACHE INVALIDATION
-    deleteCache(`hotel:${hotelId}`);
-    deleteCache("hotels:all");
-    deleteCache("dashboard:stats");
+    await deleteCache(`hotel:${hotelId}`);
+    await deleteCache("hotels:all");
+    await deleteCache("dashboard:stats");
+    await deleteCachePattern("hotels:nearby:*");
+    await deleteCachePattern(`feedback:hotel:${hotelId}:*`);
+    await deleteCachePattern("feedback:recent:*");
+    await deleteCachePattern(`admin:analytics:${hotelId}:*`);
+    await deleteCachePattern(`manager:dashboard:${hotelId}:*`);
 
     return res.status(201).json(
         new ApiResponse(201, "Feedback submitted successfully", feedback)
@@ -164,6 +169,17 @@ const getFeedbackByHotel = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Hotel ID is required");
     }
 
+    // Validate pagination before looking up the shared response cache.
+    const parsedPage = Number.parseInt(page, 10);
+    const parsedLimit = Number.parseInt(limit, 10);
+    const pageNum = Number.isNaN(parsedPage) ? 1 : Math.max(1, parsedPage);
+    const limitNum = Number.isNaN(parsedLimit) ? 10 : Math.max(1, Math.min(100, parsedLimit));
+    const cacheKey = `feedback:hotel:${hotelId}:${pageNum}:${limitNum}`;
+    const cached = await getCache(cacheKey);
+    if (cached !== null) {
+        return res.status(200).json(new ApiResponse(200, "Feedbacks retrieved successfully", cached));
+    }
+
     // Validate hotel exists
     const hotel = await Hotel.findById(hotelId);
     if (!hotel) {
@@ -171,10 +187,6 @@ const getFeedbackByHotel = asyncHandler(async (req, res) => {
     }
 
     // Convert to numbers for pagination
-    const parsedPage = Number.parseInt(page, 10);
-    const parsedLimit = Number.parseInt(limit, 10);
-    const pageNum = Number.isNaN(parsedPage) ? 1 : Math.max(1, parsedPage);
-    const limitNum = Number.isNaN(parsedLimit) ? 10 : Math.max(1, Math.min(100, parsedLimit)); // Max 100 per page
     const skip = (pageNum - 1) * limitNum;
 
     // Fetch total count for pagination
@@ -188,15 +200,19 @@ const getFeedbackByHotel = asyncHandler(async (req, res) => {
 
     const totalPages = Math.ceil(total / limitNum);
 
+    const result = {
+        feedbacks,
+        pagination: {
+            currentPage: pageNum,
+            totalPages,
+            totalRecords: total,
+            limit: limitNum
+        }
+    };
+    await setCache(cacheKey, result, 300);
     return res.status(200).json(
         new ApiResponse(200, "Feedbacks retrieved successfully", {
-            feedbacks,
-            pagination: {
-                currentPage: pageNum,
-                totalPages,
-                totalRecords: total,
-                limit: limitNum
-            }
+            ...result
         })
     );
 });
@@ -208,6 +224,11 @@ const getRecentFeedbacks = asyncHandler(async (req, res) => {
     // Convert to number and limit between 10-20
     const parsedLimit = Number.parseInt(limit, 10);
     const limitNum = Number.isNaN(parsedLimit) ? 15 : Math.max(10, Math.min(20, parsedLimit));
+    const cacheKey = `feedback:recent:${limitNum}`;
+    const cached = await getCache(cacheKey);
+    if (cached !== null) {
+        return res.status(200).json(new ApiResponse(200, "Recent feedbacks retrieved successfully", cached));
+    }
 
     // Fetch latest feedbacks globally sorted by creation date
     const feedbacks = await Feedback.find()
@@ -219,6 +240,7 @@ const getRecentFeedbacks = asyncHandler(async (req, res) => {
         throw new ApiError(500, "Failed to fetch recent feedbacks");
     }
 
+    await setCache(cacheKey, feedbacks, 300);
     return res.status(200).json(
         new ApiResponse(200, "Recent feedbacks retrieved successfully", feedbacks)
     );

@@ -6,7 +6,7 @@ import { ApiResponse } from "../utils/ApiResponse.js";
 import { Manager } from "../models/manager.model.js";
 import { Hotel } from "../models/hotel.model.js";
 import { Feedback } from "../models/feedback.model.js";
-import { deleteCache } from "../utils/cache.js";
+import { getCache, setCache, deleteCache, deleteCachePattern } from "../utils/cache.js";
 import { deleteCloudinaryImage, uploadOnCloudinary } from "../utils/cloudinary.js";
 import { hotelAddressExists } from "../utils/hotel.js";
 
@@ -135,7 +135,9 @@ export const registerManagerHotel = asyncHandler(async (req, res) => {
 	});
 	manager.hotelId = hotel._id;
 	await manager.save();
-	deleteCache("hotels:all");
+	await deleteCache("hotels:all");
+	await deleteCache("dashboard:stats");
+	await deleteCachePattern("hotels:nearby:*");
 
 	return res.status(201).json(new ApiResponse(201, "Hotel registered successfully", hotel));
 });
@@ -179,8 +181,9 @@ export const updateManagerHotel = asyncHandler(async (req, res) => {
 	}
 
 	await hotel.save();
-	deleteCache("hotels:all");
-	deleteCache(`hotel:${hotel._id}`);
+	await deleteCache("hotels:all");
+	await deleteCache(`hotel:${hotel._id}`);
+	await deleteCachePattern("hotels:nearby:*");
 	return res.status(200).json(new ApiResponse(200, "Hotel updated successfully", hotel));
 });
 
@@ -197,8 +200,9 @@ export const replaceManagerHotelPhotos = asyncHandler(async (req, res) => {
 	hotel.photoPublicId = photos[0].publicId;
 	await hotel.save();
 	await Promise.all([...new Set(previousPhotos.filter(Boolean))].map((publicId) => deleteCloudinaryImage(publicId)));
-	deleteCache("hotels:all");
-	deleteCache(`hotel:${hotel._id}`);
+	await deleteCache("hotels:all");
+	await deleteCache(`hotel:${hotel._id}`);
+	await deleteCachePattern("hotels:nearby:*");
 	return res.status(200).json(new ApiResponse(200, "Hotel photo gallery replaced", hotel));
 });
 
@@ -210,6 +214,11 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
 		throw new ApiError(400, "Radius must be greater than 0 and no more than 1000 km");
 	}
 	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+	const cacheKey = `manager:dashboard:${req.manager.hotelId}:${radiusKm}:${page}:${limit}`;
+	const cached = await getCache(cacheKey);
+	if (cached !== null) {
+		return res.status(200).json(new ApiResponse(200, "Manager dashboard retrieved", cached));
+	}
 
 	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id }).select("+staffPasswordHash");
 	if (!hotel) throw new ApiError(404, "Managed hotel not found");
@@ -247,7 +256,7 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
 		? Number((nearbyHotels.reduce((sum, item) => sum + (item.ratingsSummary?.overall || 0), 0) / nearbyHotels.length).toFixed(2))
 		: 0;
 
-	return res.status(200).json(new ApiResponse(200, "Manager dashboard retrieved", {
+	const dashboard = {
 		hotel: {
 			_id: hotel._id,
 			name: hotel.name,
@@ -260,7 +269,9 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
 		comparison: { radiusKm, nearbyHotelCount: nearbyHotels.length, areaAverageRating, nearbyHotels },
 		reviews,
 		pagination: { currentPage: page, totalPages: Math.ceil(totalReviews / limit), totalRecords: totalReviews, limit }
-	}));
+	};
+	await setCache(cacheKey, dashboard, 300);
+	return res.status(200).json(new ApiResponse(200, "Manager dashboard retrieved", dashboard));
 });
 
 export const setHotelStaffPassword = asyncHandler(async (req, res) => {
@@ -274,5 +285,6 @@ export const setHotelStaffPassword = asyncHandler(async (req, res) => {
 	if (!hotel) throw new ApiError(404, "Managed hotel not found");
 	hotel.staffPasswordHash = await bcrypt.hash(password, 12);
 	await hotel.save();
+	await deleteCachePattern(`manager:dashboard:${hotel._id}:*`);
 	return res.status(200).json(new ApiResponse(200, "Shared staff password updated", { hotelId: hotel._id }));
 });

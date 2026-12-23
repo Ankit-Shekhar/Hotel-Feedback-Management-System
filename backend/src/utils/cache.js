@@ -1,57 +1,63 @@
-// Redis cache layer for the application
-// This file keeps the cache API simple so controllers can use it directly.
+import { getRedisClient } from "../db/redis.index.js";
 
-let cacheStore = {};
-const DEFAULT_TTL = 600; // 10 minutes in seconds
+const CACHE_PREFIX = "hotel-review:cache:";
+const DEFAULT_TTL_SECONDS = 600;
 
-// Fetch from cache and parse JSON before returning
-export const getCache = (key) => {
-    try {
-        const cachedEntry = cacheStore[key];
-
-        if (!cachedEntry) {
-            return null;
-        }
-
-        if (cachedEntry.expiresAt && Date.now() > cachedEntry.expiresAt) {
-            delete cacheStore[key];
-            return null;
-        }
-
-        return JSON.parse(cachedEntry.value);
-    } catch (error) {
-        console.error("Cache get error:", error);
-        return null;
-    }
+// Cache is deliberately fail-open: Redis outages fall back to MongoDB reads.
+export const getCache = async (key) => {
+	const client = getRedisClient();
+	if (!client?.isReady) return null;
+	try {
+		const value = await client.get(`${CACHE_PREFIX}${key}`);
+		return value === null ? null : JSON.parse(value);
+	} catch (error) {
+		console.warn(`Redis cache read failed for ${key}: ${error?.message || error}`);
+		return null;
+	}
 };
 
-// Store JSON in cache with TTL
-export const setCache = (key, data, ttl = DEFAULT_TTL) => {
-    try {
-        const ttlNumber = Number(ttl)
-        const normalizedTtl = Number.isFinite(ttlNumber)
-            ? Math.min(600, Math.max(300, ttlNumber))
-            : DEFAULT_TTL
-
-        cacheStore[key] = {
-            value: JSON.stringify(data),
-            expiresAt: Date.now() + (normalizedTtl * 1000)
-        };
-
-        return true;
-    } catch (error) {
-        console.error("Cache set error:", error);
-        return false;
-    }
+export const setCache = async (key, data, ttl = DEFAULT_TTL_SECONDS) => {
+	const client = getRedisClient();
+	if (!client?.isReady) return false;
+	try {
+		const ttlSeconds = Number.isFinite(Number(ttl))
+			? Math.max(1, Math.floor(Number(ttl)))
+			: DEFAULT_TTL_SECONDS;
+		await client.set(`${CACHE_PREFIX}${key}`, JSON.stringify(data), { EX: ttlSeconds });
+		return true;
+	} catch (error) {
+		console.warn(`Redis cache write failed for ${key}: ${error?.message || error}`);
+		return false;
+	}
 };
 
-// Remove cache key
-export const deleteCache = (key) => {
-    try {
-        delete cacheStore[key];
-        return true;
-    } catch (error) {
-        console.error("Cache delete error:", error);
-        return false;
-    }
+export const deleteCache = async (key) => {
+	const client = getRedisClient();
+	if (!client?.isReady) return false;
+	try {
+		await client.del(`${CACHE_PREFIX}${key}`);
+		return true;
+	} catch (error) {
+		console.warn(`Redis cache delete failed for ${key}: ${error?.message || error}`);
+		return false;
+	}
+};
+
+export const deleteCachePattern = async (pattern) => {
+	const client = getRedisClient();
+	if (!client?.isReady) return false;
+	try {
+		const keys = [];
+		for await (const batch of client.scanIterator({ MATCH: `${CACHE_PREFIX}${pattern}`, COUNT: 100 })) {
+			keys.push(...batch);
+			if (keys.length >= 100) {
+				await client.del(keys.splice(0, 100));
+			}
+		}
+		if (keys.length) await client.del(keys);
+		return true;
+	} catch (error) {
+		console.warn(`Redis cache invalidation failed for ${pattern}: ${error?.message || error}`);
+		return false;
+	}
 };

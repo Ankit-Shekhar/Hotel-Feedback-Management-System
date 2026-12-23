@@ -4,7 +4,7 @@ import { ApiResponse } from "../utils/ApiResponse.js";
 import { Admin } from "../models/admin.model.js";
 import { Hotel } from "../models/hotel.model.js";
 import { Feedback } from "../models/feedback.model.js";
-import { getCache, setCache, deleteCache } from "../utils/cache.js";
+import { getCache, setCache, deleteCache, deleteCachePattern } from "../utils/cache.js";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { Manager } from "../models/manager.model.js";
@@ -121,8 +121,8 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     // 5. Return response
 
     // Check Redis cache first
-    const cachedStats = getCache("dashboard:stats");
-    if (cachedStats) {
+    const cachedStats = await getCache("dashboard:stats");
+    if (cachedStats !== null) {
         return res.status(200).json(
             new ApiResponse(200, "Dashboard stats retrieved successfully", cachedStats)
         );
@@ -164,7 +164,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     };
 
     // Store in Redis cache (TTL: 10 minutes)
-    setCache("dashboard:stats", stats, 600);
+    await setCache("dashboard:stats", stats, 600);
 
     return res.status(200).json(
         new ApiResponse(200, "Dashboard stats retrieved successfully", stats)
@@ -186,6 +186,14 @@ const getHotelAnalytics = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Hotel ID is required");
     }
 
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, Math.min(5, Number.parseInt(req.query.limit, 10) || 5));
+    const cacheKey = `admin:analytics:${hotelId}:${page}:${limit}`;
+    const cached = await getCache(cacheKey);
+    if (cached !== null) {
+        return res.status(200).json(new ApiResponse(200, "Hotel analytics retrieved successfully", cached));
+    }
+
     // Fetch hotel details
     const hotel = await Hotel.findById(hotelId).select(
         "name city state ratingsSummary totalReviews"
@@ -196,8 +204,6 @@ const getHotelAnalytics = asyncHandler(async (req, res) => {
     }
 
     // Fetch recent feedbacks for the hotel (latest 10)
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.max(1, Math.min(5, Number.parseInt(req.query.limit, 10) || 5));
     const totalReviews = await Feedback.countDocuments({ hotelId });
     const recentFeedbacks = await Feedback.find({ hotelId })
         .sort({ createdAt: -1 })
@@ -219,9 +225,8 @@ const getHotelAnalytics = asyncHandler(async (req, res) => {
         pagination: { currentPage: page, totalPages: Math.ceil(totalReviews / limit), totalRecords: totalReviews, limit }
     };
 
-    return res.status(200).json(
-        new ApiResponse(200, "Hotel analytics retrieved successfully", analytics)
-    );
+    await setCache(cacheKey, analytics, 300);
+    return res.status(200).json(new ApiResponse(200, "Hotel analytics retrieved successfully", analytics));
 });
 
 const deleteHotel = asyncHandler(async (req, res) => {
@@ -247,9 +252,13 @@ const deleteHotel = asyncHandler(async (req, res) => {
 
     const storedPhotos = hotel.photos?.map((photo) => photo.publicId) || [];
     await Promise.all([...new Set([...storedPhotos, hotel.photoPublicId].filter(Boolean))].map((publicId) => deleteCloudinaryImage(publicId)));
-    deleteCache("hotels:all");
-    deleteCache("dashboard:stats");
-    deleteCache(`hotel:${hotel._id}`);
+    await deleteCache("hotels:all");
+    await deleteCache("dashboard:stats");
+    await deleteCache(`hotel:${hotel._id}`);
+    await deleteCachePattern(`admin:analytics:${hotel._id}:*`);
+    await deleteCachePattern(`feedback:hotel:${hotel._id}:*`);
+    await deleteCachePattern(`manager:dashboard:${hotel._id}:*`);
+    await deleteCachePattern("hotels:nearby:*");
     return res.status(200).json(new ApiResponse(200, "Hotel and its reviews were permanently deleted", { hotelId: hotel._id }));
 });
 

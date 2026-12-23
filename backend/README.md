@@ -25,8 +25,12 @@
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`
 
-## Optional environment variables
-- `REDIS_URL` or `REDIS_HOST` + `REDIS_PORT` (+ username/password)
+## Redis cache
+- Set `REDIS_URL` (or `REDIS_HOST` + `REDIS_PORT` and optional username/password) to a shared Redis service to enable cross-instance caching.
+- Cached reads include hotel listings/details, nearby hotel searches, paginated and recent reviews, admin dashboard/analytics, and manager dashboards.
+- Cache entries expire automatically and are invalidated when hotel or review data changes. If Redis is unavailable, requests fall back to MongoDB.
+
+## Other optional environment variables
 - `PORT` (default: 8000)
 - `ADMIN_TOKEN_EXPIRY` (default: `7d`)
 - `MANAGER_TOKEN_EXPIRY` (default: `7d`)
@@ -45,6 +49,7 @@
 - Build command: `npm install`
 - Start command: `npm start`
 - Ensure CORS origin includes your Vercel frontend domain.
+- Add the shared Redis service connection string as `REDIS_URL`; every backend instance must use the same Redis service for shared cache entries.
 
 ## Hotel manager and staff flows
 

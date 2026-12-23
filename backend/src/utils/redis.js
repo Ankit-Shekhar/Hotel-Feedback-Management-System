@@ -1,1 +1,1 @@
-export { getCache, setCache, deleteCache } from "./cache.js";
+export { getCache, setCache, deleteCache, deleteCachePattern } from "./cache.js";
