@@ -41,6 +41,25 @@ const uploadHotelPhotos = async (files) => {
 	return uploaded;
 };
 
+const ensurePhotoArray = (hotel) => {
+	if (!hotel.photos?.length && hotel.photoUrl && hotel.photoPublicId) {
+		hotel.photos = [{ url: hotel.photoUrl, publicId: hotel.photoPublicId }];
+	}
+	return hotel.photos || [];
+};
+
+const syncHotelThumbnail = (hotel) => {
+	const firstPhoto = hotel.photos?.[0];
+	hotel.photoUrl = firstPhoto?.url || "";
+	hotel.photoPublicId = firstPhoto?.publicId || "";
+};
+
+const invalidateHotelPhotoCaches = async (hotelId) => {
+	await deleteCache("hotels:all");
+	await deleteCache(`hotel:${hotelId}`);
+	await deleteCachePattern("hotels:nearby:*");
+};
+
 export const registerManager = asyncHandler(async (req, res) => {
 	if (!process.env.MANAGER_TOKEN_SECRET) throw new ApiError(500, "MANAGER_TOKEN_SECRET is not configured");
 	const username = typeof req.body?.username === "string" ? req.body.username.trim() : "";
@@ -146,6 +165,10 @@ export const getManagerHotel = asyncHandler(async (req, res) => {
 	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
 	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id });
 	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+	if (!hotel.photos?.length && hotel.photoUrl && hotel.photoPublicId) {
+		ensurePhotoArray(hotel);
+		await hotel.save();
+	}
 	return res.status(200).json(new ApiResponse(200, "Managed hotel retrieved", hotel));
 });
 
@@ -184,26 +207,78 @@ export const updateManagerHotel = asyncHandler(async (req, res) => {
 	await deleteCache("hotels:all");
 	await deleteCache(`hotel:${hotel._id}`);
 	await deleteCachePattern("hotels:nearby:*");
+	await deleteCachePattern(`manager:dashboard:${hotel._id}:*`);
 	return res.status(200).json(new ApiResponse(200, "Hotel updated successfully", hotel));
 });
 
-export const replaceManagerHotelPhotos = asyncHandler(async (req, res) => {
+export const addManagerHotelPhotos = asyncHandler(async (req, res) => {
 	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
 	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id });
 	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+	const currentPhotos = ensurePhotoArray(hotel);
+	if (currentPhotos.length + (req.files?.length || 0) > 10) {
+		throw new ApiError(400, `This hotel can have at most 10 photos; only ${10 - currentPhotos.length} more can be added`);
+	}
 	const photos = await uploadHotelPhotos(req.files);
-	const previousPhotos = hotel.photos?.length
-		? hotel.photos.map((photo) => photo.publicId)
-		: [hotel.photoPublicId];
-	hotel.photos = photos;
-	hotel.photoUrl = photos[0].url;
-	hotel.photoPublicId = photos[0].publicId;
+	hotel.photos.push(...photos);
+	syncHotelThumbnail(hotel);
 	await hotel.save();
-	await Promise.all([...new Set(previousPhotos.filter(Boolean))].map((publicId) => deleteCloudinaryImage(publicId)));
-	await deleteCache("hotels:all");
-	await deleteCache(`hotel:${hotel._id}`);
-	await deleteCachePattern("hotels:nearby:*");
-	return res.status(200).json(new ApiResponse(200, "Hotel photo gallery replaced", hotel));
+	await invalidateHotelPhotoCaches(hotel._id);
+	return res.status(201).json(new ApiResponse(201, "Hotel photos added to gallery", hotel));
+});
+
+export const replaceManagerHotelPhoto = asyncHandler(async (req, res) => {
+	if (!req.file?.path) throw new ApiError(400, "Choose one replacement photo");
+	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id });
+	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+	ensurePhotoArray(hotel);
+	const photo = hotel.photos.id(req.params.photoId);
+	if (!photo) throw new ApiError(404, "Hotel photo not found");
+	const [replacement] = await uploadHotelPhotos([req.file]);
+	const oldPublicId = photo.publicId;
+	photo.url = replacement.url;
+	photo.publicId = replacement.publicId;
+	syncHotelThumbnail(hotel);
+	await hotel.save();
+	if (oldPublicId) await deleteCloudinaryImage(oldPublicId);
+	await invalidateHotelPhotoCaches(hotel._id);
+	return res.status(200).json(new ApiResponse(200, "Hotel photo replaced", hotel));
+});
+
+export const deleteManagerHotelPhoto = asyncHandler(async (req, res) => {
+	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id });
+	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+	ensurePhotoArray(hotel);
+	const photo = hotel.photos.id(req.params.photoId);
+	if (!photo) throw new ApiError(404, "Hotel photo not found");
+	const publicId = photo.publicId;
+	photo.deleteOne();
+	syncHotelThumbnail(hotel);
+	await hotel.save();
+	if (publicId) await deleteCloudinaryImage(publicId);
+	await invalidateHotelPhotoCaches(hotel._id);
+	return res.status(200).json(new ApiResponse(200, "Hotel photo removed", hotel));
+});
+
+export const reorderManagerHotelPhotos = asyncHandler(async (req, res) => {
+	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+	const hotel = await Hotel.findOne({ _id: req.manager.hotelId, managerId: req.manager._id });
+	if (!hotel) throw new ApiError(404, "Managed hotel not found");
+	ensurePhotoArray(hotel);
+	const photoIds = req.body?.photoIds;
+	if (!Array.isArray(photoIds) || photoIds.length !== hotel.photos.length
+		|| new Set(photoIds).size !== hotel.photos.length
+		|| photoIds.some((id) => !hotel.photos.id(id))) {
+		throw new ApiError(400, "Provide every current photo ID exactly once to reorder the gallery");
+	}
+	const reorderedPhotos = photoIds.map((id) => hotel.photos.id(id));
+	hotel.photos = reorderedPhotos;
+	syncHotelThumbnail(hotel);
+	await hotel.save();
+	await invalidateHotelPhotoCaches(hotel._id);
+	return res.status(200).json(new ApiResponse(200, "Hotel gallery order updated", hotel));
 });
 
 export const getManagerDashboard = asyncHandler(async (req, res) => {

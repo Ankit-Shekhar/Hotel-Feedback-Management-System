@@ -28,7 +28,7 @@ Example:
 ## User flows
 
 - **Customer:** open `Customer` in the navigation, allow browser location, and choose a radius. The browser location is reused for two hours; the customer can refresh it from the nearby hotels page. All hotels with saved coordinates in the radius are shown, ranked by average overall rating; hotels with no reviews have a zero rating.
-- **Manager:** open `Manager`, create an account, and register the hotel while at its premises so the browser can save its location. Add 1–10 hotel photos; the first is used for listings. Managers can replace the gallery, edit hotel details and coordinates, set the shared staff password, and view hotel reviews and nearby rating comparisons.
+- **Manager:** open `Manager`, create an account, and register the hotel while at its premises so the browser can save its location. Add at least one photo during registration, then build the gallery over time up to 10 photos. Managers can replace or remove individual photos and drag them to reorder; the first photo is used in listings. Hotel details show the complete gallery.
 - **Staff:** open `Staff` and sign in with name, hotel ID, and the shared password from the hotel manager. Enter the INR bill and generate a five-minute payment QR; customers can retry before expiry and may skip feedback after paying.
 - **Admin:** open the dashboard to add hotels with their address and coordinates. From Hotel management, open a hotel for reviews in groups of five or permanently delete it and its associated reviews/payment records.
 

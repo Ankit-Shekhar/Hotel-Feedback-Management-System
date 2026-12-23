@@ -55,7 +55,7 @@
 
 - Managers register and sign in at `/manager` in the frontend. The API uses `POST /api/managers/register` and `POST /api/managers/login`.
 - An authenticated manager registers one hotel at `POST /api/managers/hotel`. The request includes hotel fields, 1–10 photos, an exact street address, and browser-provided longitude/latitude. Coordinates are stored as GeoJSON `[longitude, latitude]` and indexed for radius searches. The first uploaded photo is the public listing thumbnail.
-- Managers replace their hotel's photo gallery at `PUT /api/managers/hotel/photos` using 1–10 `photos` file fields. A normalized exact address (including city and state) must be unique; hotel names may repeat.
+- Managers can add photos over time at `POST /api/managers/hotel/photos` (maximum 10 total), replace one at `PUT /api/managers/hotel/photos/:photoId`, remove one at `DELETE /api/managers/hotel/photos/:photoId`, and reorder the gallery at `PATCH /api/managers/hotel/photos/order`. The first photo is always the listing thumbnail. A normalized exact address (including city and state) must be unique; hotel names may repeat.
 - Managers can update their hotel details/location and use `GET /api/managers/dashboard?radiusKm=10&page=1&limit=10` to see their reviews and compare ratings with reviewed nearby hotels.
 - Managers set the hotel's shared staff password with `PUT /api/managers/staff-password`. Staff sign in at `/staff` using their name, hotel ID, and that password. Staff sessions only expose the hotel identity and the QR feature.
 - Public customer discovery uses `GET /api/hotels/nearby?longitude=<lng>&latitude=<lat>&radiusKm=<km>`. It returns every hotel with saved coordinates in range, including hotels with no reviews, sorted by average overall rating.

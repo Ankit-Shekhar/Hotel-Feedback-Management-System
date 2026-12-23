@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Card, InputField, LuxuryButton } from '../../components/ui'
 import Container from '../../components/layout/Container'
 import { useToast } from '../../context/useToast'
 import { useAuth } from '../../context/useAuth'
-import { getManagerHotel, getManagerSession, loginManager, logoutManager, registerManager, registerManagerHotel, replaceManagerHotelPhotos, updateManagerHotel } from '../../services'
+import { addManagerHotelPhotos, deleteManagerHotelPhoto, getManagerHotel, getManagerSession, loginManager, logoutManager, registerManager, registerManagerHotel, reorderManagerHotelPhotos, replaceManagerHotelPhoto, updateManagerHotel } from '../../services'
 import ManagerDashboard from './ManagerDashboard'
+import HotelPhotoGallery from './HotelPhotoGallery'
 
 const emptyHotel = { name: '', city: '', state: '', address: '' }
 
@@ -21,6 +22,11 @@ function ManagerPortal() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [editingHotel, setEditingHotel] = useState(false)
+  const galleryPhotos = hotel?.photos?.length
+    ? hotel.photos
+    : hotel?.photoUrl
+      ? [{ _id: null, url: hotel.photoUrl, publicId: hotel.photoPublicId }]
+      : []
 
   useEffect(() => {
     if (!isManagerAuthenticated) return
@@ -65,8 +71,8 @@ function ManagerPortal() {
 
   const handlePhotosChange = (event) => {
     const selected = Array.from(event.target.files || [])
-    if (selected.length > 10) {
-      setError('Choose no more than 10 photos.')
+    if (selected.length > 10 || (hotel && galleryPhotos.length + selected.length > 10)) {
+      setError(hotel ? `The gallery can contain 10 photos total. You can add ${Math.max(0, 10 - galleryPhotos.length)} more.` : 'Choose no more than 10 photos.')
       event.target.value = ''
       setPhotos([])
       return
@@ -119,19 +125,66 @@ function ManagerPortal() {
     }
   }
 
-  const handlePhotoUpdate = async () => {
-    if (photos.length < 1 || photos.length > 10) return setError('Choose between 1 and 10 photos to replace the hotel gallery.')
+  const handleAddPhotos = async () => {
+    if (photos.length < 1) return setError('Choose at least one photo to add.')
+    if (galleryPhotos.length + photos.length > 10) return setError(`You can add only ${10 - galleryPhotos.length} more photo(s).`)
     setLoading(true)
     setError('')
     try {
       const payload = new FormData()
       photos.forEach((file) => payload.append('photos', file))
-      const updated = await replaceManagerHotelPhotos(payload)
+      const updated = await addManagerHotelPhotos(payload)
       setHotel(updated)
       setPhotos([])
-      showToast({ title: 'Hotel photos updated', message: 'The hotel gallery has been replaced.', variant: 'success' })
+      showToast({ title: 'Photos added', message: 'Your hotel gallery has been updated.', variant: 'success' })
     } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to update the hotel photos.')
+      setError(err?.response?.data?.message || 'Unable to add hotel photos.')
+    } finally { setLoading(false) }
+  }
+
+  const handleReplacePhoto = async (photoId, file) => {
+    if (!file || !photoId) return
+    setLoading(true)
+    setError('')
+    try {
+      const payload = new FormData()
+      payload.append('photo', file)
+      setHotel(await replaceManagerHotelPhoto(photoId, payload))
+      showToast({ title: 'Photo replaced', message: 'The selected gallery photo was updated.', variant: 'success' })
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Unable to replace this photo.')
+    } finally { setLoading(false) }
+  }
+
+  const handleDeletePhoto = async (photoId) => {
+    if (!photoId) return setError('Refresh the manager page before editing this legacy photo.')
+    setLoading(true)
+    setError('')
+    try {
+      setHotel(await deleteManagerHotelPhoto(photoId))
+      showToast({ title: 'Photo removed', message: 'The hotel gallery and thumbnail were updated.', variant: 'success' })
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Unable to remove this photo.')
+    } finally { setLoading(false) }
+  }
+
+  const handlePhotoReorder = async (sourcePhotoId, targetPhotoId) => {
+    if (!sourcePhotoId || !targetPhotoId || sourcePhotoId === targetPhotoId) return
+    const reordered = [...galleryPhotos]
+    const sourceIndex = reordered.findIndex((photo) => photo._id === sourcePhotoId)
+    const targetIndex = reordered.findIndex((photo) => photo._id === targetPhotoId)
+    if (sourceIndex < 0 || targetIndex < 0 || reordered.some((photo) => !photo._id)) return
+    const [moved] = reordered.splice(sourceIndex, 1)
+    reordered.splice(targetIndex, 0, moved)
+    setHotel((current) => ({ ...current, photos: reordered, photoUrl: reordered[0]?.url || '', photoPublicId: reordered[0]?.publicId || '' }))
+    setLoading(true)
+    setError('')
+    try {
+      const updated = await reorderManagerHotelPhotos(reordered.map((photo) => photo._id))
+      setHotel(updated)
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Unable to save the new gallery order.')
+      try { setHotel(await getManagerHotel()) } catch { /* Keep the local order visible if refreshing fails. */ }
     } finally { setLoading(false) }
   }
 
@@ -170,8 +223,8 @@ function ManagerPortal() {
                 <InputField label="State" value={hotelForm.state} onChange={(event) => setHotelForm((current) => ({ ...current, state: event.target.value }))} required />
                 <InputField label="Exact street address" value={hotelForm.address} onChange={(event) => setHotelForm((current) => ({ ...current, address: event.target.value }))} required />
               </div>
-              {!hotel ? <label className="block space-y-2 text-sm text-ivory/80">Hotel photos (1–10; first photo is used in listings)<input type="file" accept="image/*" multiple onChange={handlePhotosChange} required className="block w-full rounded-xl border border-white/10 p-3" /></label> : null}
-              {hotel ? <section className="space-y-3 rounded-xl border border-white/10 bg-primary/45 p-4"><p className="text-sm font-medium">Current hotel photos</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{(hotel.photos?.length ? hotel.photos : hotel.photoUrl ? [{ url: hotel.photoUrl }] : []).map((photo, index) => <img key={photo.publicId || photo.url || index} src={photo.url} alt={`${hotel.name} photo ${index + 1}`} className="h-28 w-full rounded-lg object-cover" />)}</div><label className="block space-y-2 text-sm text-ivory/80">Select 1–10 replacement photos<input type="file" accept="image/*" multiple onChange={handlePhotosChange} className="block w-full rounded-xl border border-white/10 p-3" /></label><LuxuryButton type="button" disabled={loading || photos.length === 0} onClick={handlePhotoUpdate}>{loading ? 'Updating...' : 'Replace hotel photo gallery'}</LuxuryButton></section> : null}
+              {!hotel ? <label className="block space-y-2 text-sm text-ivory/80">Hotel photos (at least 1; up to 10)<input type="file" accept="image/*" multiple onChange={handlePhotosChange} required className="block w-full rounded-xl border border-white/10 p-3" /></label> : null}
+              {hotel ? <HotelPhotoGallery hotel={hotel} photos={galleryPhotos} loading={loading} selectedFiles={photos} onFilesChange={handlePhotosChange} onAddPhotos={handleAddPhotos} onReplacePhoto={handleReplacePhoto} onDeletePhoto={handleDeletePhoto} onDragReorder={handlePhotoReorder} /> : null}
               <div className="rounded-2xl border border-white/10 bg-primary/45 p-4">
                 <p className="text-sm">{location ? `Captured: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}` : 'Capture your location while you are at the hotel premises.'}</p>
                 <LuxuryButton type="button" className="mt-3 border border-gold/30 bg-transparent text-gold" onClick={captureLocation}>Get current hotel location</LuxuryButton>
