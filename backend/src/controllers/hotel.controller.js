@@ -1,4 +1,4 @@
-import { asyncHandler } from "../utils/asyncHandler.js";
+﻿import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiErrors.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Hotel } from "../models/hotel.model.js";
@@ -169,7 +169,7 @@ const addHotel = asyncHandler(async (req, res) => {
 
     // Clear the hotels cache after adding new hotel
     await deleteCache("hotels:all");
-    await deleteCache("dashboard:stats");
+    await deleteCache("dashboard:stats:v2");
     await deleteCachePattern("hotels:nearby:*");
 
     return res.status(201).json(

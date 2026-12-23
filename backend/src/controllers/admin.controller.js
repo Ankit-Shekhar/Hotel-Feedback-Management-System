@@ -121,7 +121,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     // 5. Return response
 
     // Check Redis cache first
-    const cachedStats = await getCache("dashboard:stats");
+    const cachedStats = await getCache("dashboard:stats:v2");
     if (cachedStats !== null) {
         return res.status(200).json(
             new ApiResponse(200, "Dashboard stats retrieved successfully", cachedStats)
@@ -133,7 +133,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     const totalFeedbacks = await Feedback.countDocuments();
 
     // Calculate average ratings across all hotels
-    const hotels = await Hotel.find().select("ratingsSummary");
+    const hotels = await Hotel.find().select("name city state ratingsSummary totalReviews");
 
     let averageOverall = 0;
     let averageFood = 0;
@@ -152,9 +152,23 @@ const getDashboardStats = asyncHandler(async (req, res) => {
         averageAmbience = parseFloat((sumAmbience / hotels.length).toFixed(2));
     }
 
+    const bestPerformingHotel = hotels
+        .filter((hotel) => hotel.totalReviews > 0)
+        .sort((a, b) => (b.ratingsSummary?.overall || 0) - (a.ratingsSummary?.overall || 0)
+            || b.totalReviews - a.totalReviews
+            || a.name.localeCompare(b.name))[0];
+
     const stats = {
         totalHotels,
         totalFeedbacks,
+        bestPerformingHotel: bestPerformingHotel ? {
+            _id: bestPerformingHotel._id,
+            name: bestPerformingHotel.name,
+            city: bestPerformingHotel.city,
+            state: bestPerformingHotel.state,
+            overallRating: bestPerformingHotel.ratingsSummary?.overall || 0,
+            totalReviews: bestPerformingHotel.totalReviews
+        } : null,
         averageRatings: {
             overall: averageOverall,
             food: averageFood,
@@ -164,7 +178,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     };
 
     // Store in Redis cache (TTL: 10 minutes)
-    await setCache("dashboard:stats", stats, 600);
+    await setCache("dashboard:stats:v2", stats, 600);
 
     return res.status(200).json(
         new ApiResponse(200, "Dashboard stats retrieved successfully", stats)
@@ -253,7 +267,7 @@ const deleteHotel = asyncHandler(async (req, res) => {
     const storedPhotos = hotel.photos?.map((photo) => photo.publicId) || [];
     await Promise.all([...new Set([...storedPhotos, hotel.photoPublicId].filter(Boolean))].map((publicId) => deleteCloudinaryImage(publicId)));
     await deleteCache("hotels:all");
-    await deleteCache("dashboard:stats");
+    await deleteCache("dashboard:stats:v2");
     await deleteCache(`hotel:detail:v2:${hotel._id}`);
     await deleteCachePattern(`admin:analytics:${hotel._id}:*`);
     await deleteCachePattern(`feedback:hotel:${hotel._id}:*`);

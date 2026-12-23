@@ -7,9 +7,6 @@ function Sidebar() {
         <Link to="/dashboard" className="rounded-2xl px-3 py-2 transition hover:bg-white/5 hover:text-gold">
           Dashboard Overview
         </Link>
-        <Link to="/feedback" className="rounded-2xl px-3 py-2 transition hover:bg-white/5 hover:text-gold">
-          Public Feedback Form
-        </Link>
       </nav>
     </aside>
   )

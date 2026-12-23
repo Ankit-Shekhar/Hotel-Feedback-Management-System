@@ -148,7 +148,7 @@ const submitFeedback = asyncHandler(async (req, res) => {
     // STEP 6: REDIS CACHE INVALIDATION
     await deleteCache(`hotel:detail:v2:${hotelId}`);
     await deleteCache("hotels:all");
-    await deleteCache("dashboard:stats");
+    await deleteCache("dashboard:stats:v2");
     await deleteCachePattern("hotels:nearby:*");
     await deleteCachePattern(`feedback:hotel:${hotelId}:*`);
     await deleteCachePattern("feedback:recent:*");

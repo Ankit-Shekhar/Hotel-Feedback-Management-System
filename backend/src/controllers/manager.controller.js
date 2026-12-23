@@ -1,4 +1,4 @@
-import jwt from "jsonwebtoken";
+﻿import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiErrors.js";
@@ -155,7 +155,7 @@ export const registerManagerHotel = asyncHandler(async (req, res) => {
 	manager.hotelId = hotel._id;
 	await manager.save();
 	await deleteCache("hotels:all");
-	await deleteCache("dashboard:stats");
+	await deleteCache("dashboard:stats:v2");
 	await deleteCachePattern("hotels:nearby:*");
 
 	return res.status(201).json(new ApiResponse(201, "Hotel registered successfully", hotel));
@@ -268,12 +268,16 @@ export const reorderManagerHotelPhotos = asyncHandler(async (req, res) => {
 	if (!hotel) throw new ApiError(404, "Managed hotel not found");
 	ensurePhotoArray(hotel);
 	const photoIds = req.body?.photoIds;
+	const photoById = new Map(hotel.photos.map((photo) => [String(photo._id), photo]));
 	if (!Array.isArray(photoIds) || photoIds.length !== hotel.photos.length
-		|| new Set(photoIds).size !== hotel.photos.length
-		|| photoIds.some((id) => !hotel.photos.id(id))) {
+		|| new Set(photoIds.map(String)).size !== hotel.photos.length
+		|| photoIds.some((id) => !photoById.has(String(id)))) {
 		throw new ApiError(400, "Provide every current photo ID exactly once to reorder the gallery");
 	}
-	const reorderedPhotos = photoIds.map((id) => hotel.photos.id(id));
+	const reorderedPhotos = photoIds.map((id) => {
+		const photo = photoById.get(String(id));
+		return { _id: photo._id, url: photo.url, publicId: photo.publicId };
+	});
 	hotel.photos = reorderedPhotos;
 	syncHotelThumbnail(hotel);
 	await hotel.save();

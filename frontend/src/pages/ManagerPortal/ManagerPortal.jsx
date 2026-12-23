@@ -9,6 +9,13 @@ import HotelPhotoGallery from './HotelPhotoGallery'
 
 const emptyHotel = { name: '', city: '', state: '', address: '' }
 
+const photoActionError = (error, action) => {
+  if (error?.response?.data?.message) return error.response.data.message
+  if (error?.response?.status === 404) return `The backend does not recognize the ${action} request. Restart the local backend or deploy the latest backend routes.`
+  if (error?.response?.status) return `${action} failed with HTTP ${error.response.status}.`
+  return error?.message || `Unable to ${action}. Check the backend connection and try again.`
+}
+
 function ManagerPortal() {
   const { managerToken, isManagerAuthenticated, managerLogin, managerLogout } = useAuth()
   const { showToast } = useToast()
@@ -138,7 +145,7 @@ function ManagerPortal() {
       setPhotos([])
       showToast({ title: 'Photos added', message: 'Your hotel gallery has been updated.', variant: 'success' })
     } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to add hotel photos.')
+      setError(photoActionError(err, 'add hotel photos'))
     } finally { setLoading(false) }
   }
 
@@ -152,7 +159,7 @@ function ManagerPortal() {
       setHotel(await replaceManagerHotelPhoto(photoId, payload))
       showToast({ title: 'Photo replaced', message: 'The selected gallery photo was updated.', variant: 'success' })
     } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to replace this photo.')
+      setError(photoActionError(err, 'replace this photo'))
     } finally { setLoading(false) }
   }
 
@@ -164,7 +171,7 @@ function ManagerPortal() {
       setHotel(await deleteManagerHotelPhoto(photoId))
       showToast({ title: 'Photo removed', message: 'The hotel gallery and thumbnail were updated.', variant: 'success' })
     } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to remove this photo.')
+      setError(photoActionError(err, 'remove this photo'))
     } finally { setLoading(false) }
   }
 
@@ -183,7 +190,7 @@ function ManagerPortal() {
       const updated = await reorderManagerHotelPhotos(reordered.map((photo) => photo._id))
       setHotel(updated)
     } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to save the new gallery order.')
+      setError(photoActionError(err, 'save the gallery order'))
       try { setHotel(await getManagerHotel()) } catch { /* Keep the local order visible if refreshing fails. */ }
     } finally { setLoading(false) }
   }
