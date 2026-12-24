@@ -11,5 +11,6 @@ export const deleteManagerHotelPhoto = async (photoId) => (await api.delete(`/ma
 export const reorderManagerHotelPhotos = async (photoIds) => (await api.patch('/managers/hotel/photos/order', { photoIds })).data?.data ?? null
 export const updateManagerHotel = async (payload) => (await api.patch('/managers/hotel', payload)).data?.data ?? null
 export const getManagerDashboard = async (params) => (await api.get('/managers/dashboard', { params })).data?.data ?? null
+export const getManagerTodaySales = async () => (await api.get('/managers/sales/today')).data?.data ?? null
 export const setHotelStaffPassword = async (password) => (await api.put('/managers/staff-password', { password })).data?.data ?? null
 export const logoutManager = () => api.post('/managers/logout')

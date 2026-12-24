@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Card, LuxuryButton } from '../../components/ui'
 import { useToast } from '../../context/useToast'
-import { getManagerDashboard, logoutManager, setHotelStaffPassword } from '../../services'
+import { getManagerDashboard, getManagerTodaySales, logoutManager, setHotelStaffPassword } from '../../services'
 import { useAuth } from '../../context/useAuth'
+
+const formatInr = (amount) => new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+}).format(amount || 0)
 
 function ManagerDashboard({ onEditHotel }) {
   const { managerLogout } = useAuth()
@@ -15,6 +21,9 @@ function ManagerDashboard({ onEditHotel }) {
   const [staffPassword, setStaffPassword] = useState('')
   const [savingStaffPassword, setSavingStaffPassword] = useState(false)
   const [staffPasswordMessage, setStaffPasswordMessage] = useState('')
+  const [todaySales, setTodaySales] = useState(null)
+  const [todaySalesLoading, setTodaySalesLoading] = useState(false)
+  const [todaySalesError, setTodaySalesError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -45,6 +54,18 @@ function ManagerDashboard({ onEditHotel }) {
     managerLogout()
   }
 
+  const handleSeeTodaySales = async () => {
+    setTodaySalesLoading(true)
+    setTodaySalesError('')
+    try {
+      setTodaySales(await getManagerTodaySales())
+    } catch (err) {
+      setTodaySalesError(err?.response?.data?.message || "Unable to load today's sales.")
+    } finally {
+      setTodaySalesLoading(false)
+    }
+  }
+
   const handleStaffPassword = async (event) => {
     event.preventDefault()
     setSavingStaffPassword(true)
@@ -64,9 +85,39 @@ function ManagerDashboard({ onEditHotel }) {
   return (
     <div className="mt-6 space-y-5">
       <div className="flex flex-wrap gap-3">
+        <LuxuryButton type="button" disabled={todaySalesLoading} onClick={handleSeeTodaySales}>{todaySalesLoading ? 'Loading today’s sales...' : "See today's sales"}</LuxuryButton>
         <LuxuryButton type="button" className="border border-gold/30 bg-transparent text-gold" onClick={onEditHotel}>Edit hotel details or location</LuxuryButton>
         <LuxuryButton type="button" className="border border-white/15 bg-transparent text-ivory/75" onClick={handleLogout}>Sign out</LuxuryButton>
       </div>
+      {todaySalesError ? <Card className="border-red-400/20 bg-red-500/10 p-4 text-sm text-red-100" role="alert">{todaySalesError}</Card> : null}
+      {todaySales ? (
+        <Card className="border-gold/20 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-semibold">Today's sales</h2>
+              <p className="mt-1 text-xs text-ivory/50">India time · {todaySales.dateKey}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs uppercase tracking-widest text-ivory/50">Total collection</p>
+              <p className="mt-1 text-2xl font-semibold text-goldSoft">{formatInr(todaySales.totalCollectionInr)}</p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-ivory/50">Refunded bills remain listed and are excluded from total collection.</p>
+          {todaySales.customers?.length ? (
+            <div className="mt-4 divide-y divide-white/10 rounded-xl border border-white/10">
+              {todaySales.customers.map((customer) => (
+                <div key={customer.customerNumber} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <span className="font-medium">#{customer.customerNumber}</span>
+                  <span>{formatInr(customer.amountInr)}</span>
+                  <span className={customer.status === 'REFUNDED' ? 'text-xs uppercase tracking-wide text-amber-300' : 'text-xs uppercase tracking-wide text-emerald-300'}>
+                    {customer.status === 'REFUNDED' ? 'Refunded' : 'Paid'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : <p className="mt-4 text-sm text-ivory/60">No customers have been assigned a number today.</p>}
+        </Card>
+      ) : null}
       {error ? <Card className="border-red-400/20 bg-red-500/10 p-4 text-sm text-red-100">{error}</Card> : null}
       {loading && !dashboard ? <p className="text-sm text-ivory/60">Loading hotel analytics…</p> : null}
       {dashboard ? (

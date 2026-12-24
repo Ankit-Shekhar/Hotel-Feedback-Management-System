@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { addManagerHotelPhotos, deleteManagerHotelPhoto, getManagerDashboard, getManagerHotel, getManagerSession, loginManager, logoutManager, registerManager, registerManagerHotel, reorderManagerHotelPhotos, replaceManagerHotelPhoto, setHotelStaffPassword, updateManagerHotel } from "../controllers/manager.controller.js";
+import { addManagerHotelPhotos, deleteManagerHotelPhoto, getManagerDashboard, getManagerHotel, getManagerSession, getManagerTodaySales, loginManager, logoutManager, registerManager, registerManagerHotel, reorderManagerHotelPhotos, replaceManagerHotelPhoto, setHotelStaffPassword, updateManagerHotel } from "../controllers/manager.controller.js";
 import { managerAuthMiddleware } from "../middlewares/authManager.middleware.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import { loginRateLimiter } from "../middlewares/rateLimiter.middleware.js";
@@ -18,6 +18,7 @@ router.patch("/hotel/photos/order", managerAuthMiddleware, reorderManagerHotelPh
 router.get("/hotel", managerAuthMiddleware, getManagerHotel);
 router.patch("/hotel", managerAuthMiddleware, updateManagerHotel);
 router.get("/dashboard", managerAuthMiddleware, getManagerDashboard);
+router.get("/sales/today", managerAuthMiddleware, getManagerTodaySales);
 router.put("/staff-password", managerAuthMiddleware, setHotelStaffPassword);
 
 export default router;

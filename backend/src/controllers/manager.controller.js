@@ -6,9 +6,11 @@ import { ApiResponse } from "../utils/ApiResponse.js";
 import { Manager } from "../models/manager.model.js";
 import { Hotel } from "../models/hotel.model.js";
 import { Feedback } from "../models/feedback.model.js";
+import { PaymentRequest } from "../models/paymentRequest.model.js";
 import { getCache, setCache, deleteCache, deleteCachePattern } from "../utils/cache.js";
 import { deleteCloudinaryImage, uploadOnCloudinary } from "../utils/cloudinary.js";
 import { hotelAddressExists } from "../utils/hotel.js";
+import { getIstDateKey } from "../utils/payment.js";
 
 const createManagerToken = (managerId) => {
 	if (!process.env.MANAGER_TOKEN_SECRET) {
@@ -351,6 +353,37 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
 	};
 	await setCache(cacheKey, dashboard, 300);
 	return res.status(200).json(new ApiResponse(200, "Manager dashboard retrieved", dashboard));
+});
+
+export const getManagerTodaySales = asyncHandler(async (req, res) => {
+	if (!req.manager.hotelId) throw new ApiError(404, "No hotel is registered to this manager");
+
+	const dateKey = getIstDateKey(new Date());
+	const requests = await PaymentRequest.find({
+		hotelId: req.manager.hotelId,
+		customerNumberDateKey: dateKey,
+		customerNumber: { $type: "number" },
+		status: { $in: ["PAID", "REFUNDED"] }
+	})
+		.select("customerNumber amountPaise status")
+		.sort({ customerNumber: 1 })
+		.lean();
+
+	const customers = requests.map((request) => ({
+		customerNumber: request.customerNumber,
+		amountInr: request.amountPaise / 100,
+		status: request.status
+	}));
+	const totalCollectionPaise = requests.reduce(
+		(total, request) => request.status === "PAID" ? total + request.amountPaise : total,
+		0
+	);
+
+	return res.status(200).json(new ApiResponse(200, "Today's sales retrieved", {
+		dateKey,
+		customers,
+		totalCollectionInr: totalCollectionPaise / 100
+	}));
 });
 
 export const setHotelStaffPassword = asyncHandler(async (req, res) => {
