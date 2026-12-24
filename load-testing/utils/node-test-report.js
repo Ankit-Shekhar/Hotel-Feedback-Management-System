@@ -26,7 +26,7 @@ export function createNodeTestReporter(nodeTest, category) {
     const directory = fileURLToPath(new URL(`../results/${category}/`, import.meta.url))
     await mkdir(directory, { recursive: true })
     const timestamp = new Date().toISOString().replace(/[-:.]/g, '')
-    const suffix = randomBytes(3).toString('hex')
+    const suffix = randomBytes(8).toString('hex')
     const file = fileURLToPath(new URL(`../results/${category}/node-${timestamp}-${suffix}.json`, import.meta.url))
     const passed = cases.filter((item) => item.status === 'passed').length
     const failed = cases.filter((item) => item.status === 'failed').length

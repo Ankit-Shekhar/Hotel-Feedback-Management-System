@@ -1,19 +1,15 @@
 import http from 'k6/http'
 import { check } from 'k6'
 import { Counter, Rate } from 'k6/metrics'
-import { requireNonProductionTarget, resultSummary } from '../utils/k6-safety.js'
+import { requireNonProductionTarget, requireRateLimitApproval, resultSummary } from '../utils/k6-safety.js'
 
 const BASE_URL = requireNonProductionTarget()
-if (__ENV.ALLOW_RATE_LIMIT_TEST !== 'YES') {
-  throw new Error('The 101-request limiter test requires ALLOW_RATE_LIMIT_TEST=YES')
-}
-if ((__ENV.TEST_ENV || '').toLowerCase() === 'staging' && __ENV.ALLOW_STAGING_RATE_LIMIT_TEST !== 'YES') {
-  throw new Error('Staging limiter tests require ALLOW_STAGING_RATE_LIMIT_TEST=YES')
-}
+requireRateLimitApproval()
 
-const allowedRequests = new Counter('rate_limit_first_100_allowed')
+const allowedRequests = new Counter('rate_limit_first_100_passed')
 const allowedChecks = new Rate('rate_limit_first_100_check_rate')
 const exceededChecks = new Rate('rate_limit_request_101_check_rate')
+let expectedResetHeader = null
 
 export const options = {
   vus: 1,
@@ -30,20 +26,50 @@ export default function () {
   })
 
   if (requestNumber <= 100) {
+    let body = null
+    try { body = response.json() } catch { /* response checks report malformed JSON */ }
+    const limit = Number(response.headers['X-RateLimit-Limit'] || response.headers['x-ratelimit-limit'] || 0)
+    const remaining = Number(response.headers['X-RateLimit-Remaining'] || response.headers['x-ratelimit-remaining'] || -1)
+    const reset = response.headers['X-RateLimit-Reset'] || response.headers['x-ratelimit-reset'] || ''
+    const resetTime = Date.parse(reset)
+    if (requestNumber === 1) expectedResetHeader = String(reset)
+    const validReset = Number.isFinite(resetTime) && resetTime > Date.now() && String(reset) === expectedResetHeader
     const passed = response.status === 400
-    allowedRequests.add(passed ? 1 : 0)
+      && body?.success === false
+      && body?.statusCode === 400
+      && body?.message === 'Username and password are required'
+      && limit === 100
+      && remaining === 100 - requestNumber
+      && validReset
+    if (passed) allowedRequests.add(1)
     allowedChecks.add(passed)
     check(response, {
-      [`login request ${requestNumber} passes the limiter and reaches validation`]: (res) => res.status === 400,
+      [`login request ${requestNumber} passes limiter and reaches manager validation`]: () => response.status === 400
+        && body?.success === false
+        && body?.statusCode === 400
+        && body?.message === 'Username and password are required',
+      [`login request ${requestNumber} has correct limiter limit and remaining headers`]: () => limit === 100
+        && remaining === 100 - requestNumber,
+      [`login request ${requestNumber} has the same valid reset header`]: () => validReset,
     })
     return
   }
 
   const retryAfter = Number(response.headers['Retry-After'] || response.headers['retry-after'] || 0)
-  const passed = response.status === 429 && retryAfter > 0
+  let body = null
+  try { body = response.json() } catch { /* response checks report malformed JSON */ }
+  const passed = response.status === 429
+    && Number.isInteger(retryAfter)
+    && retryAfter > 0
+    && retryAfter <= 900
+    && body?.success === false
+    && body?.statusCode === 429
   exceededChecks.add(passed)
   check(response, {
     'login request 101 receives HTTP 429': (res) => res.status === 429,
+    'login request 101 returns the expected limiter error body': () => body?.success === false
+      && body?.statusCode === 429
+      && body?.message === 'Too many login requests from this IP. Please try again later.',
     'login request 101 includes a positive Retry-After': () => retryAfter > 0,
   })
 }

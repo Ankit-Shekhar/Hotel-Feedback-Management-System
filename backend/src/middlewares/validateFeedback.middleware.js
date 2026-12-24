@@ -35,7 +35,13 @@ export const validateFeedback = (req, res, next) => {
         }
 
         // Check contact exists
-        if (!contact || !contact.trim()) {
+        if (!contact) {
+            throw new ApiError(400, "Contact is required");
+        }
+        if (typeof contact !== "string") {
+            throw new ApiError(400, "Contact must be a string");
+        }
+        if (!contact.trim()) {
             throw new ApiError(400, "Contact is required");
         }
 
@@ -59,12 +65,24 @@ export const validateFeedback = (req, res, next) => {
         }
 
         // Check userName exists
-        if (!userName || !userName.trim()) {
+        if (!userName) {
+            throw new ApiError(400, "User name is required");
+        }
+        if (typeof userName !== "string") {
+            throw new ApiError(400, "User name must be a string");
+        }
+        if (!userName.trim()) {
             throw new ApiError(400, "User name is required");
         }
 
         // Check hotelId exists
-        if (!hotelId || !hotelId.trim()) {
+        if (!hotelId) {
+            throw new ApiError(400, "Hotel ID is required");
+        }
+        if (typeof hotelId !== "string") {
+            throw new ApiError(400, "Hotel ID must be a string");
+        }
+        if (!hotelId.trim()) {
             throw new ApiError(400, "Hotel ID is required");
         }
 

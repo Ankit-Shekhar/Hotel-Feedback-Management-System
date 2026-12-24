@@ -1,6 +1,6 @@
 import http from 'k6/http'
 import { check, fail } from 'k6'
-import { requireMutationApproval, requireNonProductionTarget, resultSummary } from '../utils/k6-safety.js'
+import { requireMutationApproval, requireNonProductionTarget, resultSummary, verifyConnectedTestDatabase } from '../utils/k6-safety.js'
 import { parseEnv } from '../utils/env.js'
 
 const BASE_URL = requireNonProductionTarget()
@@ -29,6 +29,7 @@ export const options = {
 }
 
 export function setup() {
+  verifyConnectedTestDatabase(BASE_URL)
   const response = http.post(`${BASE_URL}/api/staff/login`, JSON.stringify({
     name: STAFF_NAME,
     hotelId: STAFF_HOTEL_ID,
@@ -98,5 +99,5 @@ export default function (data) {
 }
 
 export function handleSummary(data) {
-  return resultSummary(data, 'payments', 'razorpay-test-order')
+  return resultSummary(data, 'payments/performance', 'razorpay-test-order')
 }

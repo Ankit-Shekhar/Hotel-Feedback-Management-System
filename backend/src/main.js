@@ -1,5 +1,4 @@
 import dotenv from "dotenv"
-import connectDb from "./db/mongo.index.js";
 import connectRedis from "./db/redis.index.js";
 import { app } from "./app.js";
 import { Admin } from "./models/admin.model.js";
@@ -45,7 +44,8 @@ const ensureHotelIndexes = async () => {
     await Hotel.createIndexes();
 };
 
-connectDb()
+import("./db/mongo.index.js")
+.then(({ default: connectDb }) => connectDb())
 //application is starting to listen using the Database
 .then(async () => {
     await ensureHotelIndexes();
@@ -59,4 +59,5 @@ connectDb()
 })
 .catch((error) => {
     console.error(`Database connection failed: ${error}`);
+    process.exitCode = 1;
 });

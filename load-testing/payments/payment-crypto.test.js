@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import { verifyCheckoutHmac, verifyRazorpayHmac } from '../../backend/src/services/paymentSettlement.js'
 import { createNodeTestReporter } from '../utils/node-test-report.js'
 
-const report = createNodeTestReporter(nodeTest, 'payments')
+const report = createNodeTestReporter(nodeTest, 'payments/unit-integration')
 after(report.writeSummary)
 const test = report.test
 

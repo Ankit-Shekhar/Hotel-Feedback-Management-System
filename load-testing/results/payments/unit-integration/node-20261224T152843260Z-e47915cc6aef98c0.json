@@ -1,0 +1,21 @@
+{
+  "suite": "payments/unit-integration",
+  "completedAt": "2026-12-24T15:28:43.294Z",
+  "counts": {
+    "total": 2,
+    "passed": 2,
+    "failed": 0
+  },
+  "tests": [
+    {
+      "name": "checkout HMAC accepts a valid order/payment signature and rejects tampering",
+      "status": "passed",
+      "durationMs": 7.54
+    },
+    {
+      "name": "webhook HMAC requires the exact raw body bytes and rejects invalid signatures",
+      "status": "passed",
+      "durationMs": 0.67
+    }
+  ]
+}

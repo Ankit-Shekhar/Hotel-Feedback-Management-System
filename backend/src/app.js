@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import compression from "compression";
 import helmet from "helmet";
+import mongoose from "mongoose";
 
 
 const app = express();
@@ -15,6 +16,24 @@ const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
     .filter(Boolean);
 
 app.set("trust proxy", 1);
+
+// Test-mode requests expose the database selected by the live Mongoose connection
+// and fail closed if it is not the fixed dedicated test database.
+app.use((req, res, next) => {
+    if (process.env.APP_DATABASE_ENV === "test") {
+        const actualDatabaseName = mongoose.connection.db?.databaseName;
+        const actualDatabaseHost = mongoose.connection.host;
+        if (actualDatabaseName !== "hotel_feedback_loadtest" || !actualDatabaseHost) {
+            return res.status(503).json({
+                success: false,
+                message: "Test database connection is not ready or does not match the required database",
+            });
+        }
+        res.setHeader("X-Test-Database-Name", actualDatabaseName);
+        res.setHeader("X-Test-Database-Host", actualDatabaseHost);
+    }
+    return next();
+});
 
 app.use(helmet());
 app.use(compression());

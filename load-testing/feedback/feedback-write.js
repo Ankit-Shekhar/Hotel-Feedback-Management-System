@@ -1,6 +1,6 @@
 import http from 'k6/http'
 import { check } from 'k6'
-import { requireMutationApproval, requireNonProductionTarget, resultSummary } from '../utils/k6-safety.js'
+import { requireMutationApproval, requireNonProductionTarget, resultSummary, verifyConnectedTestDatabase } from '../utils/k6-safety.js'
 
 const BASE_URL = requireNonProductionTarget()
 requireMutationApproval()
@@ -18,6 +18,10 @@ export const options = {
   vus: 1,
   iterations: ITERATIONS,
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
+}
+
+export function setup() {
+  return { databaseName: verifyConnectedTestDatabase(BASE_URL) }
 }
 
 export default function () {
