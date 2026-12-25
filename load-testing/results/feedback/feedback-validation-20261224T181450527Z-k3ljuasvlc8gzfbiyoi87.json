@@ -1,0 +1,413 @@
+{
+  "root_group": {
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": [],
+    "checks": [
+      {
+        "fails": 0,
+        "name": "missing hotelId returns HTTP 400",
+        "path": "::missing hotelId returns HTTP 400",
+        "id": "2dc84795ca8a5e47ebd9bc1d6921c9e4",
+        "passes": 1
+      },
+      {
+        "id": "64c59efafd6c019e4cb06f7fb7dcbed1",
+        "passes": 1,
+        "fails": 0,
+        "name": "missing hotelId returns the API error envelope",
+        "path": "::missing hotelId returns the API error envelope"
+      },
+      {
+        "name": "missing userName returns HTTP 400",
+        "path": "::missing userName returns HTTP 400",
+        "id": "1f3c8084eb51ac50dba0fed34c1655ef",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "fails": 0,
+        "name": "missing userName returns the API error envelope",
+        "path": "::missing userName returns the API error envelope",
+        "id": "37b9ec8fd81970661a06b1ac3cd80d9e",
+        "passes": 1
+      },
+      {
+        "path": "::missing contact returns HTTP 400",
+        "id": "2b3eadd63ac40efdc99ce2ad1a7de9b2",
+        "passes": 1,
+        "fails": 0,
+        "name": "missing contact returns HTTP 400"
+      },
+      {
+        "passes": 1,
+        "fails": 0,
+        "name": "missing contact returns the API error envelope",
+        "path": "::missing contact returns the API error envelope",
+        "id": "5150855c018c3c13c3311091d3028a62"
+      },
+      {
+        "name": "missing ratings returns HTTP 400",
+        "path": "::missing ratings returns HTTP 400",
+        "id": "67166947ad6593f72e684cfc70c23e09",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "fails": 0,
+        "name": "missing ratings returns the API error envelope",
+        "path": "::missing ratings returns the API error envelope",
+        "id": "c938a088e104ce63ac9264a6c028144f",
+        "passes": 1
+      },
+      {
+        "name": "missing one rating returns HTTP 400",
+        "path": "::missing one rating returns HTTP 400",
+        "id": "535bd143a6de378b2458fd59cf0f96ec",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "name": "missing one rating returns the API error envelope",
+        "path": "::missing one rating returns the API error envelope",
+        "id": "3a27251fc3f958bc5a0543192674b536",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "name": "rating below range returns HTTP 400",
+        "path": "::rating below range returns HTTP 400",
+        "id": "5d2f24a5fdc05a475edc4d8b3c0f32d5",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "fails": 0,
+        "name": "rating below range returns the API error envelope",
+        "path": "::rating below range returns the API error envelope",
+        "id": "74201c8acf6400e3bfe93dc8a842f97f",
+        "passes": 1
+      },
+      {
+        "passes": 1,
+        "fails": 0,
+        "name": "rating above range returns HTTP 400",
+        "path": "::rating above range returns HTTP 400",
+        "id": "2d350b13f23657450b755323d2fbcd65"
+      },
+      {
+        "id": "116171886b49a21d3a5ad9238ab9fb6e",
+        "passes": 1,
+        "fails": 0,
+        "name": "rating above range returns the API error envelope",
+        "path": "::rating above range returns the API error envelope"
+      },
+      {
+        "name": "rating with wrong type returns HTTP 400",
+        "path": "::rating with wrong type returns HTTP 400",
+        "id": "540ec776b1d80aa070caa95479d4b064",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "id": "7a925cad4fcbc3d28d29bc5dc74ee8ce",
+        "passes": 1,
+        "fails": 0,
+        "name": "rating with wrong type returns the API error envelope",
+        "path": "::rating with wrong type returns the API error envelope"
+      },
+      {
+        "name": "missing suggestion returns HTTP 400",
+        "path": "::missing suggestion returns HTTP 400",
+        "id": "c452a38be7b3b99331938555c5a6fe74",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "path": "::missing suggestion returns the API error envelope",
+        "id": "9ad5b044bc07bdcd875ba24c64c62c3b",
+        "passes": 1,
+        "fails": 0,
+        "name": "missing suggestion returns the API error envelope"
+      },
+      {
+        "name": "blank suggestion returns HTTP 400",
+        "path": "::blank suggestion returns HTTP 400",
+        "id": "75e1f1daa367a9a43f6f618356115579",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "path": "::blank suggestion returns the API error envelope",
+        "id": "5b343f27421320d5d888373e602e4682",
+        "passes": 1,
+        "fails": 0,
+        "name": "blank suggestion returns the API error envelope"
+      },
+      {
+        "name": "suggestion over 500 characters returns HTTP 400",
+        "path": "::suggestion over 500 characters returns HTTP 400",
+        "id": "159cda423cd31f5e2212d9424e0ade76",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "fails": 0,
+        "name": "suggestion over 500 characters returns the API error envelope",
+        "path": "::suggestion over 500 characters returns the API error envelope",
+        "id": "0dc230b18d2c33acb0e4f17181da2ec8",
+        "passes": 1
+      },
+      {
+        "name": "contact with wrong type returns HTTP 400",
+        "path": "::contact with wrong type returns HTTP 400",
+        "id": "dd80bb0e32826adc18f18ef257560d9e",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "name": "contact with wrong type returns the API error envelope",
+        "path": "::contact with wrong type returns the API error envelope",
+        "id": "09ee173095923ae58667effb6a5b54fa",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "name": "userName with wrong type returns HTTP 400",
+        "path": "::userName with wrong type returns HTTP 400",
+        "id": "fbe6b48bab9e69a5150f0376a056390d",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "name": "userName with wrong type returns the API error envelope",
+        "path": "::userName with wrong type returns the API error envelope",
+        "id": "3270c1b6964233eab32921575f17e630",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "name": "hotelId with wrong type returns HTTP 400",
+        "path": "::hotelId with wrong type returns HTTP 400",
+        "id": "c7621887e909b1d683c4f9e2bb047033",
+        "passes": 1,
+        "fails": 0
+      },
+      {
+        "name": "hotelId with wrong type returns the API error envelope",
+        "path": "::hotelId with wrong type returns the API error envelope",
+        "id": "cdac8c3514291bc4d6b9a715aafbd219",
+        "passes": 1,
+        "fails": 0
+      }
+    ]
+  },
+  "options": {
+    "summaryTrendStats": [
+      "avg",
+      "min",
+      "med",
+      "max",
+      "p(90)",
+      "p(95)",
+      "p(99)"
+    ],
+    "summaryTimeUnit": "",
+    "noColor": false
+  },
+  "state": {
+    "isStdOutTTY": true,
+    "isStdErrTTY": true,
+    "testRunDurationMs": 1150.8068
+  },
+  "metrics": {
+    "vus_max": {
+      "contains": "default",
+      "values": {
+        "value": 1,
+        "min": 1,
+        "max": 1
+      },
+      "type": "gauge"
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0,
+        "avg": 0,
+        "min": 0,
+        "med": 0
+      }
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 1,
+        "passes": 28,
+        "fails": 0
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 5498,
+        "rate": 4777.517824885984
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.8689555883750426
+      }
+    },
+    "http_req_failed": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 14
+      }
+    },
+    "data_received": {
+      "contains": "data",
+      "values": {
+        "count": 39400,
+        "rate": 34236.850181976675
+      },
+      "type": "counter"
+    },
+    "vus": {
+      "contains": "default",
+      "values": {
+        "max": 1,
+        "value": 1,
+        "min": 1
+      },
+      "type": "gauge"
+    },
+    "http_req_duration{expected_response:true}": {
+      "values": {
+        "p(95)": 359.91918499999963,
+        "p(99)": 875.2459969999993,
+        "avg": 78.4298142857143,
+        "min": 3.5407,
+        "med": 7.4917,
+        "max": 1004.0777,
+        "p(90)": 12.380330000000002
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "http_req_receiving": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 0.6778785714285716,
+        "min": 0,
+        "med": 0.5252,
+        "max": 2.2273,
+        "p(90)": 1.0783600000000002,
+        "p(95)": 1.4958549999999997,
+        "p(99)": 2.0810109999999993
+      }
+    },
+    "http_reqs": {
+      "values": {
+        "count": 14,
+        "rate": 12.165378237250597
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(90)": 0.52059,
+        "p(95)": 0.68956,
+        "p(99)": 0.9389519999999997,
+        "avg": 0.16067142857142858,
+        "min": 0,
+        "med": 0,
+        "max": 1.0013
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 359.91918499999963,
+        "p(99)": 875.2459969999993,
+        "avg": 78.4298142857143,
+        "min": 3.5407,
+        "med": 7.4917,
+        "max": 1004.0777,
+        "p(90)": 12.380330000000002
+      }
+    },
+    "http_req_waiting": {
+      "contains": "time",
+      "values": {
+        "p(99)": 873.9970449999993,
+        "avg": 77.59126428571427,
+        "min": 2.5175,
+        "med": 6.38025,
+        "max": 1002.7313,
+        "p(90)": 11.844190000000003,
+        "p(95)": 359.06002499999965
+      },
+      "type": "trend"
+    },
+    "http_req_connecting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(99)": 1.7388689999999984,
+        "avg": 0.1427642857142857,
+        "min": 0,
+        "med": 0,
+        "max": 1.9987,
+        "p(90)": 0,
+        "p(95)": 0.6995449999999993
+      }
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 1140.4249,
+        "min": 1140.4249,
+        "med": 1140.4249,
+        "max": 1140.4249,
+        "p(90)": 1140.4249,
+        "p(95)": 1140.4249,
+        "p(99)": 1140.4249
+      }
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "med": 0,
+        "max": 13.5805,
+        "p(90)": 0.021490000000000033,
+        "p(95)": 4.773129999999996,
+        "p(99)": 11.81902599999999,
+        "avg": 0.9722285714285714,
+        "min": 0
+      }
+    }
+  },
+  "testCategory": "feedback",
+  "resultName": "feedback-validation"
+}

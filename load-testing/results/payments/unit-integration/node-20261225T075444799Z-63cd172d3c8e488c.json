@@ -1,0 +1,17 @@
+{
+  "suite": "payments/unit-integration",
+  "completedAt": "2026-12-25T07:54:44.826Z",
+  "counts": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1
+  },
+  "tests": [
+    {
+      "name": "webhook route preserves raw bytes, verifies signatures, and deduplicates event IDs with mocked Razorpay responses",
+      "status": "failed",
+      "durationMs": 1.31,
+      "error": "MongoDB-writing Node tests require APP_DATABASE_ENV=test and a nonproduction NODE_ENV"
+    }
+  ]
+}

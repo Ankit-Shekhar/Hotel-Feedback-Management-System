@@ -1,0 +1,44 @@
+{
+  "runId": "feedback-load-5vu-001",
+  "hotelId": "6b2d60b54055b9150682c35a",
+  "databaseName": "hotel_feedback_loadtest",
+  "databaseHost": "127.0.0.1",
+  "resultFile": "C:\\Users\\ankit\\Documents\\Web Development\\NodeJs(Express)\\Hotel-review-system-April10\\load-testing\\results\\feedback\\feedback-write-load-feedback-load-5vu-001-20261224T193658076Z-0v9otzxe15kccp3m09u79n.json",
+  "persistedRunRecords": 25,
+  "expectedSuccessfulWrites": 25,
+  "failedWrites": 0,
+  "completedIterations": 25,
+  "completedWriteCount": 25,
+  "totalRequestsPlanned": 25,
+  "runCompletionChecks": {
+    "successfulPlusFailedWritesEqualPlanned": true,
+    "completedIterationsEqualPlanned": true
+  },
+  "missingRecords": 0,
+  "unexpectedPersistedRecords": 0,
+  "duplicateContacts": [],
+  "httpFailures": 0,
+  "httpFailureRate": 0,
+  "invalidResponses": 0,
+  "aggregateMismatches": [],
+  "actualAggregate": {
+    "totalReviews": 40,
+    "ratingsSummary": {
+      "overall": 5,
+      "food": 4,
+      "service": 5,
+      "ambience": 4
+    }
+  },
+  "storedAggregate": {
+    "totalReviews": 40,
+    "ratingsSummary": {
+      "overall": 5,
+      "food": 4,
+      "service": 5,
+      "ambience": 4
+    }
+  },
+  "passed": true,
+  "verificationResultFile": "C:\\Users\\ankit\\Documents\\Web Development\\NodeJs(Express)\\Hotel-review-system-April10\\load-testing\\results\\feedback\\feedback-write-verify-feedback-load-5vu-001-20261224T193957314Z-suuyebawvfs.json"
+}

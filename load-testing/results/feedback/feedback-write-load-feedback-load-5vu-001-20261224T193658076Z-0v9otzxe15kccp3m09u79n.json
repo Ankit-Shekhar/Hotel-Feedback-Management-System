@@ -1,0 +1,290 @@
+{
+  "setup_data": {
+    "databaseName": "hotel_feedback_loadtest",
+    "hotelId": "6b2d60b54055b9150682c35a",
+    "runId": "feedback-load-5vu-001",
+    "totalRequests": 25
+  },
+  "root_group": {
+    "groups": [],
+    "checks": [
+      {
+        "fails": 0,
+        "name": "feedback write returns HTTP 201",
+        "path": "::feedback write returns HTTP 201",
+        "id": "5182f21a8a268872f0923f0adb023e1b",
+        "passes": 25
+      },
+      {
+        "path": "::feedback write returns matching created record",
+        "id": "3ebdfc2983ad7cb97d9caff3d4ed5500",
+        "passes": 25,
+        "fails": 0,
+        "name": "feedback write returns matching created record"
+      }
+    ],
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "options": {
+    "noColor": false,
+    "summaryTrendStats": [
+      "avg",
+      "min",
+      "med",
+      "max",
+      "p(90)",
+      "p(95)"
+    ],
+    "summaryTimeUnit": ""
+  },
+  "state": {
+    "isStdErrTTY": true,
+    "testRunDurationMs": 3734.3999,
+    "isStdOutTTY": true
+  },
+  "metrics": {
+    "http_req_duration{expected_response:true}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 655.172015,
+        "avg": 490.8702766666666,
+        "min": 128.6488,
+        "med": 529.7904000000001,
+        "max": 656.7785,
+        "p(90)": 632.5916
+      }
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 5,
+        "min": 5,
+        "max": 5
+      }
+    },
+    "data_sent": {
+      "values": {
+        "rate": 3002.892111259964,
+        "count": 11214
+      },
+      "type": "counter",
+      "contains": "data"
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 490.8702766666666,
+        "min": 128.6488,
+        "med": 529.7904000000001,
+        "max": 656.7785,
+        "p(90)": 632.5916,
+        "p(95)": 655.172015
+      }
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "med": 0,
+        "max": 3.9291,
+        "p(90)": 0.99891,
+        "p(95)": 1.005655,
+        "avg": 0.29219666666666666,
+        "min": 0
+      }
+    },
+    "http_req_receiving": {
+      "contains": "time",
+      "values": {
+        "avg": 2.337206666666667,
+        "min": 0,
+        "med": 0.4128,
+        "max": 18.0149,
+        "p(90)": 7.601820000000008,
+        "p(95)": 14.111064999999995
+      },
+      "type": "trend"
+    },
+    "feedback_write_success_rate": {
+      "contains": "default",
+      "values": {
+        "fails": 0,
+        "rate": 1,
+        "passes": 25
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      },
+      "type": "rate"
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 1.0096166666666666,
+        "min": 0,
+        "med": 0,
+        "max": 12.0106,
+        "p(90)": 3.53057,
+        "p(95)": 5.0782749999999925
+      }
+    },
+    "http_req_connecting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 0.42057666666666665,
+        "min": 0,
+        "med": 0,
+        "max": 3.0099,
+        "p(90)": 1.5809400000000016,
+        "p(95)": 2.7514099999999995
+      }
+    },
+    "http_req_failed": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 30
+      }
+    },
+    "checks": {
+      "contains": "default",
+      "values": {
+        "rate": 1,
+        "passes": 50,
+        "fails": 0
+      },
+      "type": "rate"
+    },
+    "feedback_write_failures": {
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      }
+    },
+    "feedback_http_failures": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      }
+    },
+    "feedback_http_failure_rate": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 25
+      }
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 658.0236,
+        "p(90)": 647.15498,
+        "p(95)": 657.10206,
+        "avg": 559.7826,
+        "min": 442.3693,
+        "med": 559.0775
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 25,
+        "rate": 6.694516031879713
+      }
+    },
+    "vus_max": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 5,
+        "min": 5,
+        "max": 5
+      }
+    },
+    "feedback_write_successes": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 25,
+        "rate": 6.694516031879713
+      }
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 0,
+        "med": 0,
+        "max": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "avg": 0
+      }
+    },
+    "http_req_waiting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 488.2408733333333,
+        "min": 128.5166,
+        "med": 529.74585,
+        "max": 655.178,
+        "p(90)": 627.21279,
+        "p(95)": 654.5747749999999
+      }
+    },
+    "data_received": {
+      "contains": "data",
+      "values": {
+        "count": 50958,
+        "rate": 13645.565918101058
+      },
+      "type": "counter"
+    },
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 8.033419238255656,
+        "count": 30
+      }
+    }
+  },
+  "feedbackLoadRun": {
+    "runId": "feedback-load-5vu-001",
+    "hotelId": "6b2d60b54055b9150682c35a",
+    "databaseName": "hotel_feedback_loadtest",
+    "vus": 5,
+    "iterationsPerVu": 5,
+    "maximumIterationsPerVu": 10,
+    "totalRequestsPlanned": 25,
+    "automaticRetries": false,
+    "automaticStageProgression": false
+  },
+  "testCategory": "feedback",
+  "resultName": "feedback-write-load-feedback-load-5vu-001"
+}

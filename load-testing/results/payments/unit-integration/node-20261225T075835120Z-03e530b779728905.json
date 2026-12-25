@@ -1,0 +1,17 @@
+{
+  "suite": "payments/unit-integration",
+  "completedAt": "2026-12-25T07:58:35.159Z",
+  "counts": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1
+  },
+  "tests": [
+    {
+      "name": "webhook route preserves raw bytes, verifies signatures, and deduplicates event IDs with mocked Razorpay responses",
+      "status": "failed",
+      "durationMs": 1.19,
+      "error": "Payment integration tests require TEST_ENV and PAYMENT_TEST_MONGODB_URI"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "suite": "payments/unit-integration",
+  "completedAt": "2026-12-25T09:00:09.936Z",
+  "counts": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0
+  },
+  "tests": [
+    {
+      "name": "webhook route preserves raw bytes, verifies signatures, and deduplicates event IDs with mocked Razorpay responses",
+      "status": "passed",
+      "durationMs": 9364.03
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "suite": "payments/unit-integration",
+  "completedAt": "2026-12-25T08:05:59.622Z",
+  "counts": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1
+  },
+  "tests": [
+    {
+      "name": "webhook route preserves raw bytes, verifies signatures, and deduplicates event IDs with mocked Razorpay responses",
+      "status": "failed",
+      "durationMs": 1.35,
+      "error": "PAYMENT_TEST_DATABASE_NAME must exactly equal hotel_feedback_loadtest and match the URI database name"
+    }
+  ]
+}
